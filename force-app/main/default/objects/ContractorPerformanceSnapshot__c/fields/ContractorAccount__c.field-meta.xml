@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>ContractorAccount__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>The contractor company account this performance snapshot is for.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>The contractor company being measured.</inlineHelpText>
+    <label>Contractor Account</label>
+    <referenceTo>Account</referenceTo>
+    <relationshipLabel>Performance Snapshots</relationshipLabel>
+    <relationshipName>PerformanceSnapshots</relationshipName>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Lookup</type>
+</CustomField>

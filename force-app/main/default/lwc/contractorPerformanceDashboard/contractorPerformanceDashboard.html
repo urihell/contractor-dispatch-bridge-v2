@@ -1,0 +1,62 @@
+<template>
+    <lightning-card title="Contractor Performance" icon-name="standard:dashboard">
+        <template lwc:if={isLoading}>
+            <lightning-spinner alternative-text="Loading performance data" size="medium"></lightning-spinner>
+        </template>
+
+        <template lwc:if={hasNoData}>
+            <div class="slds-p-around_medium slds-text-align_center slds-text-color_weak">
+                No performance data available for this contractor.
+            </div>
+        </template>
+
+        <template lwc:if={snapshot}>
+            <div class="slds-p-around_medium">
+                <div class="slds-grid slds-wrap slds-gutters">
+                    <div class="slds-col slds-size_1-of-3 slds-p-around_x-small">
+                        <div class="slds-box slds-text-align_center metric-card">
+                            <p class="slds-text-title_caps">Acceptance Rate</p>
+                            <p class="metric-value">{formattedAcceptanceRate}</p>
+                        </div>
+                    </div>
+                    <div class="slds-col slds-size_1-of-3 slds-p-around_x-small">
+                        <div class="slds-box slds-text-align_center metric-card">
+                            <p class="slds-text-title_caps">Response Time</p>
+                            <p class="metric-value">{formattedResponseTime}</p>
+                        </div>
+                    </div>
+                    <div class="slds-col slds-size_1-of-3 slds-p-around_x-small">
+                        <div class="slds-box slds-text-align_center metric-card">
+                            <p class="slds-text-title_caps">Schedule Adherence</p>
+                            <p class="metric-value">{formattedScheduleAdherence}</p>
+                        </div>
+                    </div>
+                    <div class="slds-col slds-size_1-of-3 slds-p-around_x-small">
+                        <div class="slds-box slds-text-align_center metric-card">
+                            <p class="slds-text-title_caps">CSAT Proxy</p>
+                            <p class="metric-value">{formattedCSAT}</p>
+                        </div>
+                    </div>
+                    <div class="slds-col slds-size_1-of-3 slds-p-around_x-small">
+                        <div class="slds-box slds-text-align_center metric-card">
+                            <p class="slds-text-title_caps">Cannot Complete</p>
+                            <p class="metric-value">{formattedCannotComplete}</p>
+                        </div>
+                    </div>
+                    <div class="slds-col slds-size_1-of-3 slds-p-around_x-small">
+                        <div class="slds-box slds-text-align_center metric-card">
+                            <p class="slds-text-title_caps">Total Offers</p>
+                            <p class="metric-value">{snapshot.TotalOffersInPeriod__c}</p>
+                        </div>
+                    </div>
+                </div>
+                <p class="slds-text-body_small slds-text-color_weak slds-m-top_small slds-text-align_right">
+                    Snapshot Date:
+                    <lightning-formatted-date-time value={snapshot.SnapshotDate__c}
+                        year="numeric" month="short" day="2-digit">
+                    </lightning-formatted-date-time>
+                </p>
+            </div>
+        </template>
+    </lightning-card>
+</template>

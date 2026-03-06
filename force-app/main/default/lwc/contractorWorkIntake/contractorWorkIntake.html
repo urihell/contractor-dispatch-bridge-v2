@@ -1,0 +1,220 @@
+<template>
+    <lightning-card title="My Work Offers" icon-name="standard:work_order">
+        <!-- Filter Tabs -->
+        <div class="slds-p-around_medium slds-border_bottom">
+            <lightning-button-group>
+                <lightning-button label="All" variant={allVariant} onclick={handleFilterAll}></lightning-button>
+                <lightning-button label="New" variant={newVariant} onclick={handleFilterNew}></lightning-button>
+                <lightning-button label="Pending" variant={pendingVariant} onclick={handleFilterPending}></lightning-button>
+                <lightning-button label="Accepted" variant={acceptedVariant} onclick={handleFilterAccepted}></lightning-button>
+                <lightning-button label="Needs Attention" variant={attentionVariant} onclick={handleFilterAttention}></lightning-button>
+            </lightning-button-group>
+        </div>
+
+        <template lwc:if={isLoading}>
+            <lightning-spinner alternative-text="Loading offers" size="medium"></lightning-spinner>
+        </template>
+
+        <template lwc:if={hasNoOffers}>
+            <div class="slds-p-around_large slds-text-align_center slds-text-color_weak">
+                No work offers match the selected filter.
+            </div>
+        </template>
+
+        <!-- Offer List -->
+        <div class="slds-p-around_medium">
+            <template for:each={filteredOffers} for:item="offer">
+                <div key={offer.Id} class="slds-box slds-m-bottom_small offer-card"
+                    onclick={handleSelectOffer} data-offer-id={offer.Id}>
+                    <div class="slds-grid slds-grid_vertical-align-center">
+                        <div class="slds-col slds-grow">
+                            <p class="slds-text-heading_small">
+                                <strong>{offer.Name}</strong>
+                                <lightning-badge label={offer.Status__c} class="slds-m-left_small"></lightning-badge>
+                            </p>
+                            <p class="slds-text-body_small slds-m-top_xx-small">
+                                <lightning-icon icon-name="utility:clock" size="xx-small" class="slds-m-right_xx-small"></lightning-icon>
+                                Respond by:
+                                <lightning-relative-date-time value={offer.RespondBy__c}></lightning-relative-date-time>
+                            </p>
+                            <template lwc:if={offer.ServiceAppointment__r}>
+                                <p class="slds-text-body_small">
+                                    <lightning-icon icon-name="utility:location" size="xx-small" class="slds-m-right_xx-small"></lightning-icon>
+                                    {offer.ServiceAppointment__r.Street}, {offer.ServiceAppointment__r.City}
+                                </p>
+                            </template>
+                        </div>
+                        <div class="slds-col slds-shrink">
+                            <lightning-icon icon-name="utility:chevronright" size="small"></lightning-icon>
+                        </div>
+                    </div>
+                </div>
+            </template>
+        </div>
+
+        <!-- Selected Offer Detail / Job Pack -->
+        <template lwc:if={selectedOffer}>
+            <div class="slds-modal slds-fade-in-open" role="dialog" aria-modal="true" aria-label="Offer Details">
+                <div class="slds-modal__container">
+                    <div class="slds-modal__header">
+                        <lightning-button-icon icon-name="utility:close" alternative-text="Close"
+                            class="slds-modal__close" onclick={handleCloseDetail}>
+                        </lightning-button-icon>
+                        <h2 class="slds-modal__title">{selectedOffer.Name} - Job Pack</h2>
+                    </div>
+                    <div class="slds-modal__content slds-p-around_medium">
+                        <!-- Service Appointment Info -->
+                        <template lwc:if={jobPack.serviceAppointment}>
+                            <h3 class="slds-text-heading_small slds-m-bottom_small">Appointment Details</h3>
+                            <dl class="slds-dl_horizontal slds-m-bottom_medium">
+                                <dt class="slds-dl_horizontal__label">Site:</dt>
+                                <dd class="slds-dl_horizontal__detail">
+                                    {jobPack.serviceAppointment.Street}, {jobPack.serviceAppointment.City},
+                                    {jobPack.serviceAppointment.State} {jobPack.serviceAppointment.PostalCode}
+                                </dd>
+                                <dt class="slds-dl_horizontal__label">Window:</dt>
+                                <dd class="slds-dl_horizontal__detail">
+                                    <lightning-formatted-date-time value={selectedOffer.ProposedStartTime__c}
+                                        hour="2-digit" minute="2-digit"></lightning-formatted-date-time>
+                                    -
+                                    <lightning-formatted-date-time value={selectedOffer.ProposedEndTime__c}
+                                        hour="2-digit" minute="2-digit"></lightning-formatted-date-time>
+                                </dd>
+                                <dt class="slds-dl_horizontal__label">Duration:</dt>
+                                <dd class="slds-dl_horizontal__detail">{jobPack.serviceAppointment.Duration} min</dd>
+                            </dl>
+                        </template>
+
+                        <!-- Work Order Info -->
+                        <template lwc:if={jobPack.workOrder}>
+                            <h3 class="slds-text-heading_small slds-m-bottom_small">Work Details</h3>
+                            <dl class="slds-dl_horizontal slds-m-bottom_medium">
+                                <dt class="slds-dl_horizontal__label">Work Type:</dt>
+                                <dd class="slds-dl_horizontal__detail">{jobPack.workOrder.WorkType.Name}</dd>
+                                <dt class="slds-dl_horizontal__label">Subject:</dt>
+                                <dd class="slds-dl_horizontal__detail">{jobPack.workOrder.Subject}</dd>
+                                <dt class="slds-dl_horizontal__label">Contact:</dt>
+                                <dd class="slds-dl_horizontal__detail">{jobPack.workOrder.Contact.Name}</dd>
+                            </dl>
+                            <template lwc:if={jobPack.workOrder.Description}>
+                                <h3 class="slds-text-heading_small slds-m-bottom_small">Access Instructions</h3>
+                                <p class="slds-m-bottom_medium">{jobPack.workOrder.Description}</p>
+                            </template>
+                        </template>
+
+                        <!-- Required Parts -->
+                        <template lwc:if={hasRequiredProducts}>
+                            <h3 class="slds-text-heading_small slds-m-bottom_small">Required Parts/Equipment</h3>
+                            <ul class="slds-list_dotted slds-m-bottom_medium">
+                                <template for:each={jobPack.requiredProducts} for:item="prod">
+                                    <li key={prod.Id}>{prod.Product2.Name} (Qty: {prod.QuantityRequired})</li>
+                                </template>
+                            </ul>
+                        </template>
+
+                        <!-- Attachments -->
+                        <template lwc:if={hasAttachments}>
+                            <h3 class="slds-text-heading_small slds-m-bottom_small">Attachments</h3>
+                            <ul class="slds-list_dotted slds-m-bottom_medium">
+                                <template for:each={jobPack.attachments} for:item="doc">
+                                    <li key={doc.ContentDocumentId}>
+                                        {doc.ContentDocument.Title} ({doc.ContentDocument.FileType})
+                                    </li>
+                                </template>
+                            </ul>
+                        </template>
+                    </div>
+                    <div class="slds-modal__footer">
+                        <lightning-button label="Accept" variant="brand"
+                            onclick={handleAccept} class="slds-m-right_x-small"></lightning-button>
+                        <lightning-button label="Decline"
+                            onclick={handleShowDecline} class="slds-m-right_x-small"></lightning-button>
+                        <lightning-button label="Counter Propose Time"
+                            onclick={handleShowCounter} class="slds-m-right_x-small"></lightning-button>
+                        <lightning-button label="Report Exception"
+                            onclick={handleShowException}></lightning-button>
+                    </div>
+                </div>
+            </div>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+
+        <!-- Decline Modal -->
+        <template lwc:if={showDeclineModal}>
+            <div class="slds-modal slds-fade-in-open" role="dialog" aria-modal="true" aria-label="Decline Offer">
+                <div class="slds-modal__container">
+                    <div class="slds-modal__header">
+                        <h2 class="slds-modal__title">Decline Work Offer</h2>
+                    </div>
+                    <div class="slds-modal__content slds-p-around_medium">
+                        <lightning-combobox label="Reason" value={declineReason}
+                            options={declineReasonOptions} required
+                            onchange={handleDeclineReasonChange}></lightning-combobox>
+                        <lightning-textarea label="Additional Details" value={declineDetail}
+                            onchange={handleDeclineDetailChange} class="slds-m-top_small"></lightning-textarea>
+                    </div>
+                    <div class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={handleCancelDecline} class="slds-m-right_x-small"></lightning-button>
+                        <lightning-button label="Submit Decline" variant="destructive" onclick={handleSubmitDecline}></lightning-button>
+                    </div>
+                </div>
+            </div>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+
+        <!-- Counter Propose Modal -->
+        <template lwc:if={showCounterModal}>
+            <div class="slds-modal slds-fade-in-open" role="dialog" aria-modal="true" aria-label="Counter Propose">
+                <div class="slds-modal__container">
+                    <div class="slds-modal__header">
+                        <h2 class="slds-modal__title">Counter Propose Time</h2>
+                    </div>
+                    <div class="slds-modal__content slds-p-around_medium">
+                        <lightning-input type="datetime" label="Proposed Start"
+                            value={counterStart} onchange={handleCounterStartChange}
+                            required></lightning-input>
+                        <lightning-input type="datetime" label="Proposed End"
+                            value={counterEnd} onchange={handleCounterEndChange}
+                            required class="slds-m-top_small"></lightning-input>
+                        <lightning-input type="text" label="Crew/Technician"
+                            value={counterCrew} onchange={handleCounterCrewChange}
+                            class="slds-m-top_small"></lightning-input>
+                    </div>
+                    <div class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={handleCancelCounter} class="slds-m-right_x-small"></lightning-button>
+                        <lightning-button label="Submit Counter" variant="brand" onclick={handleSubmitCounter}></lightning-button>
+                    </div>
+                </div>
+            </div>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+
+        <!-- Exception Modal -->
+        <template lwc:if={showExceptionModal}>
+            <div class="slds-modal slds-fade-in-open" role="dialog" aria-modal="true" aria-label="Report Exception">
+                <div class="slds-modal__container">
+                    <div class="slds-modal__header">
+                        <h2 class="slds-modal__title">Report Exception</h2>
+                    </div>
+                    <div class="slds-modal__content slds-p-around_medium">
+                        <lightning-combobox label="Exception Type" value={exceptionType}
+                            options={exceptionTypeOptions} required
+                            onchange={handleExceptionTypeChange}></lightning-combobox>
+                        <lightning-combobox label="Severity" value={exceptionSeverity}
+                            options={severityOptions} required
+                            onchange={handleExceptionSeverityChange}
+                            class="slds-m-top_small"></lightning-combobox>
+                        <lightning-textarea label="SLA Impact" value={exceptionSlaImpact}
+                            onchange={handleExceptionSlaChange}
+                            class="slds-m-top_small"></lightning-textarea>
+                    </div>
+                    <div class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={handleCancelException} class="slds-m-right_x-small"></lightning-button>
+                        <lightning-button label="Submit Exception" variant="brand" onclick={handleSubmitException}></lightning-button>
+                    </div>
+                </div>
+            </div>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+    </lightning-card>
+</template>

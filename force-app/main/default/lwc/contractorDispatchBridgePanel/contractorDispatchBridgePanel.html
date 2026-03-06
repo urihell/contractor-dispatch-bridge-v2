@@ -1,0 +1,150 @@
+<template>
+    <lightning-card title="Contractor Dispatch Bridge" icon-name={cardIconName}>
+        <div slot="actions">
+            <template lwc:if={hasOffer}>
+                <lightning-badge label={riskBadgeLabel} class={riskBadgeClass}></lightning-badge>
+                <span class="slds-m-left_small slds-text-body_small">
+                    SLA: <strong class={slaTimerClass}>{slaTimeRemaining}</strong>
+                </span>
+                <span class="slds-m-left_small slds-text-body_small">
+                    Readiness: <strong>{readinessScore}/100</strong>
+                </span>
+            </template>
+        </div>
+
+        <template lwc:if={isLoading}>
+            <lightning-spinner alternative-text="Loading" size="medium"></lightning-spinner>
+        </template>
+
+        <!-- Work Order: No Service Appointments -->
+        <template lwc:if={noServiceAppointments}>
+            <div class="slds-p-around_medium slds-text-align_center">
+                <lightning-icon icon-name="utility:warning" size="small"
+                    variant="warning" class="slds-m-bottom_small"></lightning-icon>
+                <p class="slds-text-body_regular slds-m-bottom_small">
+                    This Work Order has no Service Appointments. A Service Appointment is required before dispatching to a contractor.
+                </p>
+                <lightning-button label="Create Service Appointment" variant="brand"
+                    onclick={handleCreateServiceAppointment}
+                    icon-name="utility:add"></lightning-button>
+            </div>
+        </template>
+
+        <!-- Work Order: SA selector when multiple appointments exist -->
+        <template lwc:if={hasMultipleAppointments}>
+            <div class="slds-p-horizontal_medium slds-p-top_small slds-border_bottom slds-p-bottom_small">
+                <lightning-combobox label="Service Appointment" value={selectedSAId}
+                    options={appointmentOptions}
+                    onchange={handleAppointmentChange}
+                    variant="label-inline"></lightning-combobox>
+            </div>
+        </template>
+
+        <!-- No offers state -->
+        <template lwc:if={hasNoOffers}>
+            <div class="slds-p-around_medium slds-text-align_center slds-text-color_weak">
+                <lightning-icon icon-name="utility:info" size="small" class="slds-m-right_x-small"></lightning-icon>
+                {noOffersMessage}
+            </div>
+        </template>
+
+        <template lwc:if={hasOffer}>
+            <!-- Offer Status -->
+            <div class="slds-p-around_medium slds-border_bottom">
+                <div class="slds-grid slds-wrap slds-gutters_small">
+                    <div class="slds-col slds-size_1-of-2">
+                        <dl class="slds-dl_horizontal">
+                            <dt class="slds-dl_horizontal__label">Status:</dt>
+                            <dd class="slds-dl_horizontal__detail">
+                                <lightning-badge label={currentOffer.Status__c}></lightning-badge>
+                            </dd>
+                            <dt class="slds-dl_horizontal__label">Contractor:</dt>
+                            <dd class="slds-dl_horizontal__detail">{contractorName}</dd>
+                            <dt class="slds-dl_horizontal__label">Offered At:</dt>
+                            <dd class="slds-dl_horizontal__detail">
+                                <lightning-formatted-date-time value={currentOffer.OfferedAt__c}
+                                    year="numeric" month="short" day="2-digit"
+                                    hour="2-digit" minute="2-digit">
+                                </lightning-formatted-date-time>
+                            </dd>
+                        </dl>
+                    </div>
+                    <div class="slds-col slds-size_1-of-2">
+                        <dl class="slds-dl_horizontal">
+                            <dt class="slds-dl_horizontal__label">Respond By:</dt>
+                            <dd class="slds-dl_horizontal__detail">
+                                <lightning-formatted-date-time value={currentOffer.RespondBy__c}
+                                    year="numeric" month="short" day="2-digit"
+                                    hour="2-digit" minute="2-digit">
+                                </lightning-formatted-date-time>
+                            </dd>
+                            <dt class="slds-dl_horizontal__label">Last Action:</dt>
+                            <dd class="slds-dl_horizontal__detail">
+                                {currentOffer.LastContractorAction__c}
+                                <template lwc:if={currentOffer.LastContractorActionTime__c}>
+                                    <span class="slds-text-body_small slds-text-color_weak slds-m-left_xx-small">
+                                        (<lightning-relative-date-time value={currentOffer.LastContractorActionTime__c}></lightning-relative-date-time>)
+                                    </span>
+                                </template>
+                            </dd>
+                            <dt class="slds-dl_horizontal__label">Version:</dt>
+                            <dd class="slds-dl_horizontal__detail">{currentOffer.OfferVersion__c}</dd>
+                        </dl>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Readiness Checklist -->
+            <div class="slds-p-around_medium slds-border_bottom">
+                <h3 class="slds-text-heading_small slds-m-bottom_small">Readiness Checklist</h3>
+                <c-contractor-readiness-checklist readiness-check={latestReadinessCheck}>
+                </c-contractor-readiness-checklist>
+            </div>
+
+            <!-- Contractor Responses -->
+            <template lwc:if={hasResponses}>
+                <div class="slds-p-around_medium slds-border_bottom">
+                    <h3 class="slds-text-heading_small slds-m-bottom_small">Contractor Actions</h3>
+                    <template for:each={currentOffer.OfferResponses__r} for:item="resp">
+                        <div key={resp.Id} class="slds-box slds-box_x-small slds-m-bottom_xx-small">
+                            <lightning-badge label={resp.ResponseType__c} class="slds-m-right_small"></lightning-badge>
+                            <template lwc:if={resp.CounterProposedCrew__c}>
+                                Crew: {resp.CounterProposedCrew__c} |
+                            </template>
+                            <template lwc:if={resp.DeclineReason__c}>
+                                Reason: {resp.DeclineReason__c}
+                            </template>
+                            <span class="slds-float_right slds-text-body_small">
+                                <lightning-relative-date-time value={resp.RespondedAt__c}></lightning-relative-date-time>
+                            </span>
+                        </div>
+                    </template>
+                </div>
+            </template>
+
+            <!-- Dispatcher Actions -->
+            <div class="slds-p-around_medium slds-border_bottom">
+                <h3 class="slds-text-heading_small slds-m-bottom_small">Dispatcher Actions</h3>
+                <lightning-button-group>
+                    <lightning-button label="Approve Counter" variant="brand"
+                        onclick={handleApproveCounter}
+                        disabled={disableApproveCounter}></lightning-button>
+                    <lightning-button label="Reject Counter"
+                        onclick={handleRejectCounter}
+                        disabled={disableRejectCounter}></lightning-button>
+                    <lightning-button label="Re-route Offer"
+                        onclick={handleReroute}></lightning-button>
+                    <lightning-button label="Create Exception"
+                        onclick={handleCreateException}></lightning-button>
+                </lightning-button-group>
+            </div>
+
+            <!-- Exceptions -->
+            <div class="slds-p-around_medium">
+                <h3 class="slds-text-heading_small slds-m-bottom_small">Active Exceptions</h3>
+                <c-contractor-exception-list exceptions={activeExceptions}>
+                </c-contractor-exception-list>
+            </div>
+        </template>
+    </lightning-card>
+</template>

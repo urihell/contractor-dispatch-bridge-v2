@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>ContractorAccount__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>The contractor company account that this work offer is being sent to.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Select the contractor company to receive this work offer.</inlineHelpText>
+    <label>Contractor Account</label>
+    <referenceTo>Account</referenceTo>
+    <relationshipLabel>Contractor Work Offers</relationshipLabel>
+    <relationshipName>ContractorWorkOffers</relationshipName>
+    <required>false</required>
+    <trackHistory>true</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Lookup</type>
+</CustomField>

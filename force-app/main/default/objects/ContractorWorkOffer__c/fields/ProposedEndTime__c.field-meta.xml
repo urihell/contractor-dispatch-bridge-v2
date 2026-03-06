@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>ProposedEndTime__c</fullName>
+    <description>The proposed end time for the contractor to complete work on this service appointment.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Proposed arrival window end time for the contractor.</inlineHelpText>
+    <label>Proposed End Time</label>
+    <required>false</required>
+    <trackHistory>true</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>DateTime</type>
+</CustomField>

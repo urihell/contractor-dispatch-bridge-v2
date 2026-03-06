@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>AcceptanceRate__c</fullName>
+    <description>Percentage of work offers accepted by this contractor in the snapshot period.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Percentage of offers accepted out of total offers received.</inlineHelpText>
+    <label>Acceptance Rate</label>
+    <precision>5</precision>
+    <required>false</required>
+    <scale>2</scale>
+    <trackTrending>false</trackTrending>
+    <type>Percent</type>
+</CustomField>

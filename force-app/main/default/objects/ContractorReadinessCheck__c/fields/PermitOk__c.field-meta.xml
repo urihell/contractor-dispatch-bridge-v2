@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>PermitOk__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Whether required permits are on file and valid.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Whether required permits are on file and valid.</inlineHelpText>
+    <label>Permit OK</label>
+    <trackTrending>false</trackTrending>
+    <type>Checkbox</type>
+</CustomField>

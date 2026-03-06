@@ -1,0 +1,15 @@
+.sla-active {
+    color: var(--slds-g-color-success-base-50, #2e844a);
+    font-weight: bold;
+}
+
+.sla-breached {
+    color: var(--slds-g-color-error-base-40, #ea001e);
+    font-weight: bold;
+    animation: pulse 1s infinite;
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}

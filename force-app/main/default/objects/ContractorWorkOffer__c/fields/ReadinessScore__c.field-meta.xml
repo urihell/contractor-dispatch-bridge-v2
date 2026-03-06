@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>ReadinessScore__c</fullName>
+    <defaultValue>0</defaultValue>
+    <description>Composite readiness score from 0 to 100 calculated by the readiness check service. Weighted across skills, certifications, capacity, parts, and permits.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Overall readiness score (0-100) based on skills, certifications, capacity, parts, and permit checks.</inlineHelpText>
+    <label>Readiness Score</label>
+    <precision>3</precision>
+    <required>false</required>
+    <scale>0</scale>
+    <trackHistory>true</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>ScheduleAdherence__c</fullName>
+    <description>Percentage of service appointments completed within the planned arrival window.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Percentage of jobs where the contractor arrived and completed within the scheduled window.</inlineHelpText>
+    <label>Schedule Adherence</label>
+    <precision>5</precision>
+    <required>false</required>
+    <scale>2</scale>
+    <trackTrending>false</trackTrending>
+    <type>Percent</type>
+</CustomField>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>TotalOffersInPeriod__c</fullName>
+    <defaultValue>0</defaultValue>
+    <description>Total number of work offers sent to this contractor during the snapshot period.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Total offers sent during this measurement period.</inlineHelpText>
+    <label>Total Offers In Period</label>
+    <precision>6</precision>
+    <required>false</required>
+    <scale>0</scale>
+    <trackTrending>false</trackTrending>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

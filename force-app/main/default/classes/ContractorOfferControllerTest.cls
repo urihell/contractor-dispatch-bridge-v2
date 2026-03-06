@@ -1,0 +1,237 @@
+@IsTest
+private class ContractorOfferControllerTest {
+
+    @TestSetup
+    static void setupTestData() {
+        Account acc = ContractorDispatchTestDataFactory.createContractorAccount();
+        WorkOrder wo = ContractorDispatchTestDataFactory.createWorkOrder();
+        ServiceAppointment sa = ContractorDispatchTestDataFactory.createServiceAppointment(wo.Id);
+        ContractorDispatchTestDataFactory.createOffer(sa.Id, acc.Id, 'Viewed');
+    }
+
+    private static ContractorWorkOffer__c getTestOffer() {
+        return [SELECT Id, ServiceAppointment__c, ContractorAccount__c FROM ContractorWorkOffer__c LIMIT 1];
+    }
+
+    @IsTest
+    static void testGetOfferDetails() {
+        ContractorWorkOffer__c offer = getTestOffer();
+
+        Test.startTest();
+        ContractorWorkOffer__c result = ContractorOfferController.getOfferDetails(offer.Id);
+        Test.stopTest();
+
+        System.assertNotEquals(null, result);
+        System.assertEquals(offer.Id, result.Id);
+    }
+
+    @IsTest
+    static void testGetOffersForServiceAppointment() {
+        ContractorWorkOffer__c offer = getTestOffer();
+
+        Test.startTest();
+        List<ContractorWorkOffer__c> results = ContractorOfferController.getOffersForServiceAppointment(
+            offer.ServiceAppointment__c
+        );
+        Test.stopTest();
+
+        System.assertEquals(1, results.size());
+    }
+
+    @IsTest
+    static void testGetOffersForContractor() {
+        ContractorWorkOffer__c offer = getTestOffer();
+
+        Test.startTest();
+        List<ContractorWorkOffer__c> results = ContractorOfferController.getOffersForContractor(
+            offer.ContractorAccount__c
+        );
+        Test.stopTest();
+
+        System.assertEquals(1, results.size());
+    }
+
+    @IsTest
+    static void testGetOfferWithJobPack() {
+        ContractorWorkOffer__c offer = getTestOffer();
+
+        Test.startTest();
+        Map<String, Object> jobPack = ContractorOfferController.getOfferWithJobPack(offer.Id);
+        Test.stopTest();
+
+        System.assertNotEquals(null, jobPack);
+        System.assert(jobPack.containsKey('offer'));
+        System.assert(jobPack.containsKey('serviceAppointment'));
+    }
+
+    @IsTest
+    static void testSubmitAcceptResponse() {
+        ContractorWorkOffer__c offer = getTestOffer();
+
+        Test.startTest();
+        ContractorOfferController.submitResponse(offer.Id, 'Accept', null, null, null, null, null);
+        Test.stopTest();
+
+        ContractorWorkOffer__c result = [SELECT Status__c FROM ContractorWorkOffer__c WHERE Id = :offer.Id];
+        System.assertEquals('Accepted', result.Status__c);
+    }
+
+    @IsTest
+    static void testSubmitDeclineResponse() {
+        ContractorWorkOffer__c offer = getTestOffer();
+
+        Test.startTest();
+        ContractorOfferController.submitResponse(
+            offer.Id, 'Decline', null, null, null, 'NoCapacity', 'Fully booked'
+        );
+        Test.stopTest();
+
+        ContractorWorkOffer__c result = [SELECT Status__c FROM ContractorWorkOffer__c WHERE Id = :offer.Id];
+        System.assertEquals('Declined', result.Status__c);
+    }
+
+    @IsTest
+    static void testSubmitCounterResponse() {
+        ContractorWorkOffer__c offer = getTestOffer();
+        DateTime counterStart = DateTime.now().addDays(2);
+        DateTime counterEnd = DateTime.now().addDays(2).addHours(3);
+
+        Test.startTest();
+        ContractorOfferController.submitResponse(
+            offer.Id, 'Counter', counterStart, counterEnd, 'Crew C', null, null
+        );
+        Test.stopTest();
+
+        ContractorWorkOffer__c result = [SELECT Status__c FROM ContractorWorkOffer__c WHERE Id = :offer.Id];
+        System.assertEquals('CounterProposed', result.Status__c);
+    }
+
+    @IsTest
+    static void testApproveCounterProposal() {
+        ContractorWorkOffer__c offer = getTestOffer();
+        offer.Status__c = 'CounterProposed';
+        update offer;
+
+        ContractorOfferResponse__c resp = new ContractorOfferResponse__c(
+            ContractorWorkOffer__c = offer.Id,
+            ResponseType__c = 'Counter',
+            RespondedAt__c = DateTime.now(),
+            CounterProposedStart__c = DateTime.now().addDays(2),
+            CounterProposedEnd__c = DateTime.now().addDays(2).addHours(3)
+        );
+        insert resp;
+
+        Test.startTest();
+        ContractorOfferController.approveCounterProposal(offer.Id);
+        Test.stopTest();
+
+        ContractorWorkOffer__c result = [SELECT Status__c FROM ContractorWorkOffer__c WHERE Id = :offer.Id];
+        System.assertEquals('Accepted', result.Status__c);
+    }
+
+    @IsTest
+    static void testRejectCounterProposal() {
+        ContractorWorkOffer__c offer = getTestOffer();
+        offer.Status__c = 'CounterProposed';
+        update offer;
+
+        Test.startTest();
+        ContractorOfferController.rejectCounterProposal(offer.Id);
+        Test.stopTest();
+
+        ContractorWorkOffer__c result = [SELECT Status__c FROM ContractorWorkOffer__c WHERE Id = :offer.Id];
+        System.assertEquals('Offered', result.Status__c);
+    }
+
+    @IsTest
+    static void testCreateOfferException() {
+        ContractorWorkOffer__c offer = getTestOffer();
+
+        Test.startTest();
+        ContractorException__c exc = ContractorOfferController.createOfferException(
+            offer.Id, 'Parts', 'High', '4h delay'
+        );
+        Test.stopTest();
+
+        System.assertNotEquals(null, exc.Id);
+    }
+
+    @IsTest
+    static void testGetContractorPerformance() {
+        Id accId = [SELECT Id FROM Account LIMIT 1].Id;
+
+        Test.startTest();
+        ContractorPerformanceSnapshot__c result = ContractorOfferController.getContractorPerformance(accId);
+        Test.stopTest();
+
+        System.assertEquals(null, result, 'No snapshot should exist yet');
+    }
+
+    @IsTest
+    static void testRerouteOffer() {
+        ContractorWorkOffer__c offer = getTestOffer();
+        offer.Status__c = 'Declined';
+        update offer;
+
+        Account newAcc = new Account(Name = 'New Contractor');
+        insert newAcc;
+
+        Test.startTest();
+        ContractorWorkOffer__c newOffer = ContractorOfferController.rerouteOffer(offer.Id, newAcc.Id);
+        Test.stopTest();
+
+        System.assertNotEquals(null, newOffer.Id);
+    }
+
+    @IsTest
+    static void testResolveWorkOrderContextWithAppointment() {
+        Id woId = [SELECT Id FROM WorkOrder LIMIT 1].Id;
+
+        Test.startTest();
+        Map<String, Object> context = ContractorOfferController.resolveWorkOrderContext(woId);
+        Test.stopTest();
+
+        System.assertEquals(true, context.get('hasAppointments'), 'Should find existing SA');
+        System.assertNotEquals(null, context.get('primaryServiceAppointmentId'));
+
+        List<Object> offers = (List<Object>) context.get('offers');
+        System.assertEquals(1, offers.size(), 'Should find the offer linked to the SA');
+    }
+
+    @IsTest
+    static void testResolveWorkOrderContextNoAppointment() {
+        WorkOrder wo = new WorkOrder(Subject = 'WO Without SA', Description = 'Test');
+        insert wo;
+
+        Test.startTest();
+        Map<String, Object> context = ContractorOfferController.resolveWorkOrderContext(wo.Id);
+        Test.stopTest();
+
+        System.assertEquals(false, context.get('hasAppointments'), 'No SA should exist');
+    }
+
+    @IsTest
+    static void testCreateServiceAppointmentForWorkOrder() {
+        WorkOrder wo = new WorkOrder(
+            Subject = 'New WO for SA creation',
+            Description = 'Test',
+            StartDate = Date.today(),
+            EndDate = Date.today().addDays(5)
+        );
+        insert wo;
+
+        Test.startTest();
+        Id saId = ContractorOfferController.createServiceAppointmentForWorkOrder(wo.Id);
+        Test.stopTest();
+
+        System.assertNotEquals(null, saId, 'Should return new SA Id');
+
+        ServiceAppointment sa = [
+            SELECT ParentRecordId, Duration, Status
+            FROM ServiceAppointment
+            WHERE Id = :saId
+        ];
+        System.assertEquals(wo.Id, sa.ParentRecordId);
+        System.assertEquals('None', sa.Status);
+    }
+}

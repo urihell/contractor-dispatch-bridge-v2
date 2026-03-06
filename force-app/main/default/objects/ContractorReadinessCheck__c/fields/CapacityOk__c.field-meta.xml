@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>CapacityOk__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Whether the contractor has available capacity in the proposed time window.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Whether the contractor has available capacity in the proposed time window.</inlineHelpText>
+    <label>Capacity OK</label>
+    <trackTrending>false</trackTrending>
+    <type>Checkbox</type>
+</CustomField>

@@ -1,0 +1,19 @@
+<template>
+    <template lwc:if={hasCheck}>
+        <ul class="slds-list_vertical slds-has-dividers_bottom-space">
+            <template for:each={checkItems} for:item="item">
+                <li key={item.label} class="slds-item">
+                    <div class="slds-grid slds-grid_vertical-align-center">
+                        <lightning-icon icon-name={item.icon} size="x-small"
+                            variant={item.variant} class="slds-m-right_small">
+                        </lightning-icon>
+                        <span>{item.label}</span>
+                    </div>
+                </li>
+            </template>
+        </ul>
+    </template>
+    <template lwc:else>
+        <p class="slds-text-color_weak slds-text-body_small">No readiness check performed yet.</p>
+    </template>
+</template>

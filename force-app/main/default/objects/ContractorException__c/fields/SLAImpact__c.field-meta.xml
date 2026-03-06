@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>SLAImpact__c</fullName>
+    <description>Description of how this exception impacts the service level agreement timeline.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Describe the expected impact on the SLA if this exception is not resolved.</inlineHelpText>
+    <label>SLA Impact</label>
+    <length>255</length>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

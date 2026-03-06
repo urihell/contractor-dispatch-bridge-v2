@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ListView xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>All</fullName>
+    <columns>NAME</columns>
+    <columns>ExceptionType__c</columns>
+    <columns>Severity__c</columns>
+    <columns>BlockerStatus__c</columns>
+    <columns>ContractorWorkOffer__c</columns>
+    <columns>ServiceAppointment__c</columns>
+    <columns>ExceptionOwner__c</columns>
+    <columns>SLAImpact__c</columns>
+    <filterScope>Everything</filterScope>
+    <label>All</label>
+</ListView>

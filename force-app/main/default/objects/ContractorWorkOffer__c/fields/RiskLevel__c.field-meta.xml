@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>RiskLevel__c</fullName>
+    <description>Risk level derived from the readiness score. Automatically set by the readiness check service.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Risk level based on readiness: Low (80-100), Medium (60-79), High (40-59), Critical (0-39).</inlineHelpText>
+    <label>Risk Level</label>
+    <required>false</required>
+    <trackHistory>true</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Low</fullName><default>false</default><label>Low</label></value>
+            <value><fullName>Medium</fullName><default>false</default><label>Medium</label></value>
+            <value><fullName>High</fullName><default>false</default><label>High</label></value>
+            <value><fullName>Critical</fullName><default>false</default><label>Critical</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

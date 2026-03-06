@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>SnapshotDate__c</fullName>
+    <description>The date this performance snapshot was generated.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Date when this snapshot was calculated.</inlineHelpText>
+    <label>Snapshot Date</label>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Date</type>
+</CustomField>
