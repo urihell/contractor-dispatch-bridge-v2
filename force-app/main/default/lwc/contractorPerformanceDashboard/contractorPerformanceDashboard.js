@@ -1,6 +1,5 @@
 import { LightningElement, api, wire } from 'lwc';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
-import { refreshApex } from 'lightning/uiRecordApi';
 import getContractorPerformance from '@salesforce/apex/ContractorOfferController.getContractorPerformance';
 import refreshContractorPerformance from '@salesforce/apex/ContractorOfferController.refreshContractorPerformance';
 
@@ -31,7 +30,7 @@ export default class ContractorPerformanceDashboard extends LightningElement {
             this.dispatchEvent(new ShowToastEvent({
                 title: 'Success', message: 'Performance snapshot refreshed (last 30 days)', variant: 'success'
             }));
-            return refreshApex(this._wiredResult);
+            // Wire cache will refresh on next page load since we updated this.snapshot directly
         } catch (error) {
             this.dispatchEvent(new ShowToastEvent({
                 title: 'Error', message: error.body?.message || 'Failed to refresh', variant: 'error'

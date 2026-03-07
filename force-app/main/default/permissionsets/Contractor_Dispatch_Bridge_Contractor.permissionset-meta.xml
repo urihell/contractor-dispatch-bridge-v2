@@ -8,6 +8,10 @@
         <apexClass>ContractorOfferController</apexClass>
         <enabled>true</enabled>
     </classAccesses>
+    <classAccesses>
+        <apexClass>ContractorPortalQueryHelper</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
 
     <objectPermissions>
         <allowCreate>false</allowCreate>
@@ -89,7 +93,17 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
+        <field>ContractorWorkOffer__c.ReadinessScore__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
         <field>ContractorWorkOffer__c.RespondBy__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>ContractorWorkOffer__c.RiskLevel__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
