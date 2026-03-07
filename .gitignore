@@ -46,3 +46,6 @@ $RECYCLE.BIN/
 **/__pycache__/
 **/.venv/
 **/venv/
+
+# SDO demo org tabs (not part of this project)
+force-app/main/default/tabs/
