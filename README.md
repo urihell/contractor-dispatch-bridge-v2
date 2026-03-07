@@ -32,16 +32,19 @@ Draft -> Offered -> Viewed -> Accepted -> ScheduledInFSL -> InExecution -> Compl
 | `ContractorReadinessService` | Runs a 6-dimension readiness check (skills, certifications, capacity, parts, permits, access) with weighted scoring. |
 | `ContractorExceptionService` | Create, resolve, and escalate exceptions. Query active blockers. |
 | `ContractorPerformanceService` | Generate performance snapshots for a contractor over a date range. Calculates acceptance rate, median response time, schedule adherence, cannot-complete rate, and CSAT proxy. |
-| `ContractorOfferController` | `@AuraEnabled` controller for all LWC components. Handles Work Order context resolution, SA creation, and delegates to service classes. |
+| `ContractorFSLSchedulingService` | Transitions an Accepted offer into FSL by creating an `AssignedResource`, updating the Service Appointment schedule, and setting the offer to `ScheduledInFSL`. |
+| `ContractorOfferExpirationBatch` | Schedulable + Batchable class that expires offers past their `RespondBy__c` deadline. Schedule hourly via Setup or Apex. |
+| `ContractorPerformanceBatch` | Schedulable + Batchable class that generates performance snapshots for all contractor accounts. Defaults to last 30 days. |
+| `ContractorOfferController` | `@AuraEnabled` controller for all LWC components. Handles Work Order context resolution, SA creation, offer creation, FSL scheduling, performance refresh, and delegates to service classes. |
 | `ContractorDispatchException` | Custom exception class for domain-specific errors. |
 
 ### Lightning Web Components
 
 | Component | Where to Use | Description |
 |-----------|-------------|-------------|
-| `contractorDispatchBridgePanel` | Work Order or Service Appointment record page | Main dispatcher panel. Shows offer status, SLA countdown timer, readiness checks, response history, active exceptions, and dispatcher action buttons (approve/reject counter, create exception, reroute). On Work Order pages, automatically resolves child Service Appointments. |
+| `contractorDispatchBridgePanel` | Work Order or Service Appointment record page | Main dispatcher panel. Shows offer status, SLA countdown timer, readiness checks, response history, active exceptions, and dispatcher action buttons (create offer, approve/reject counter, schedule in FSL, create exception, reroute to new contractor). On Work Order pages, automatically resolves child Service Appointments. |
 | `contractorWorkIntake` | Experience Cloud page | Contractor-facing portal. Displays work offers with filter tabs, job pack modal (work order details, required products, attachments), and accept/decline/counter/exception modals. |
-| `contractorPerformanceDashboard` | Account record page | Performance metrics tiles showing acceptance rate, median response time, schedule adherence, CSAT proxy, and period totals. |
+| `contractorPerformanceDashboard` | Account record page | Performance metrics tiles showing acceptance rate, median response time, schedule adherence, CSAT proxy, and period totals. Includes a refresh button to regenerate the snapshot on demand. |
 | `contractorReadinessChecklist` | Child component | 6-item pass/fail/unknown checklist rendered from a readiness check record. |
 | `contractorExceptionList` | Child component | Severity-coded exception display with blocker status badges. |
 | `contractorWorkOfferCard` | Child component | Reusable offer summary card with status, contractor, and risk indicators. |
@@ -151,10 +154,34 @@ Once a contractor views the offer in the portal (`contractorWorkIntake`), they c
 
 From the `contractorDispatchBridgePanel` on a Work Order or SA page, dispatchers can:
 
+- **Create Offer** — Opens a modal to select a contractor account and response deadline, then creates and sends the offer
 - **Approve Counter-Proposal** — Accepts the contractor's proposed times, moves offer to `Accepted`
 - **Reject Counter-Proposal** — Re-issues the offer with an incremented version number
-- **Create Exception** — Logs a blocker (parts, access, permit, capacity, scope mismatch, safety)
-- **Reroute** — Expires the current offer and creates a new one for a different contractor
+- **Schedule in FSL** — Creates an `AssignedResource` linking the proposed `ServiceResource` to the SA, sets scheduled times, and updates the SA status to `Scheduled`
+- **Create Exception** — Opens a modal to log a blocker with type (parts, access, permit, capacity, scope mismatch, safety, other), severity, and SLA impact
+- **Reroute** — Opens a modal to pick a new contractor account, expires the current offer, and creates a new one
+
+### Scheduling Offer Expiration
+
+Schedule the expiration batch to run hourly (or at your preferred frequency):
+
+```apex
+// Run every hour
+System.schedule('Contractor Offer Expiration', '0 0 * * * ?', new ContractorOfferExpirationBatch());
+```
+
+This expires any offers in `Offered` or `Viewed` status that are past their `RespondBy__c` deadline.
+
+### Scheduling Performance Snapshots
+
+Schedule the performance batch to run nightly:
+
+```apex
+// Run daily at 2 AM
+System.schedule('Contractor Performance Snapshots', '0 0 2 * * ?', new ContractorPerformanceBatch());
+```
+
+This generates a snapshot for every contractor account that has at least one work offer, covering the last 30 days by default.
 
 ### Generating Performance Snapshots
 
@@ -174,7 +201,10 @@ This calculates and inserts a snapshot with acceptance rate, median response tim
 |-----------|----------|
 | `ContractorWorkOfferServiceTest` | State machine transitions, create/send/accept/decline/counter/approve/reject/expire/reroute |
 | `ContractorExceptionServiceTest` | Exception creation, resolution, escalation, active exception queries |
-| `ContractorOfferControllerTest` | All controller methods including Work Order context resolution and SA creation |
+| `ContractorOfferControllerTest` | All controller methods including Work Order context resolution, SA creation, create-and-send offer, FSL scheduling, performance refresh, and account search |
+| `ContractorOfferExpirationBatchTest` | Batch expiration of overdue offers, scheduled job creation |
+| `ContractorFSLSchedulingServiceTest` | FSL scheduling with/without ServiceResource, validation of non-Accepted status |
+| `ContractorPerformanceBatchTest` | Batch snapshot generation, custom period support, scheduled job creation |
 | `ContractorDispatchTestDataFactory` | Shared test data factory for Account, WorkOrder, ServiceAppointment, and Work Offer creation |
 
 ## Project Structure
@@ -188,6 +218,9 @@ contractor-dispatch-bridge/
 │   │   ├── ContractorReadinessService.cls         # Readiness checks
 │   │   ├── ContractorExceptionService.cls         # Exception management
 │   │   ├── ContractorPerformanceService.cls       # Performance snapshots
+│   │   ├── ContractorFSLSchedulingService.cls     # FSL scheduling integration
+│   │   ├── ContractorOfferExpirationBatch.cls     # Scheduled offer expiration
+│   │   ├── ContractorPerformanceBatch.cls         # Scheduled performance snapshots
 │   │   ├── ContractorDispatchException.cls        # Custom exception
 │   │   ├── ContractorDispatchTestDataFactory.cls  # Test data factory
 │   │   └── *Test.cls                              # Test classes

@@ -234,4 +234,55 @@ private class ContractorOfferControllerTest {
         System.assertEquals(wo.Id, sa.ParentRecordId);
         System.assertEquals('None', sa.Status);
     }
+
+    @IsTest
+    static void testCreateAndSendOffer() {
+        Id saId = [SELECT Id FROM ServiceAppointment LIMIT 1].Id;
+        Account newAcc = new Account(Name = 'New Contractor for Offer');
+        insert newAcc;
+
+        Test.startTest();
+        ContractorWorkOffer__c result = ContractorOfferController.createAndSendOffer(
+            saId, newAcc.Id, DateTime.now().addHours(24)
+        );
+        Test.stopTest();
+
+        System.assertNotEquals(null, result.Id, 'Should return created offer');
+        System.assertEquals('Offered', result.Status__c, 'Should be in Offered status after send');
+    }
+
+    @IsTest
+    static void testScheduleOfferInFSL() {
+        ContractorWorkOffer__c offer = getTestOffer();
+        offer.Status__c = 'Accepted';
+        update offer;
+
+        Test.startTest();
+        ContractorOfferController.scheduleOfferInFSL(offer.Id);
+        Test.stopTest();
+
+        ContractorWorkOffer__c result = [SELECT Status__c FROM ContractorWorkOffer__c WHERE Id = :offer.Id];
+        System.assertEquals('ScheduledInFSL', result.Status__c);
+    }
+
+    @IsTest
+    static void testRefreshContractorPerformance() {
+        Id accId = [SELECT Id FROM Account LIMIT 1].Id;
+
+        Test.startTest();
+        ContractorPerformanceSnapshot__c snapshot = ContractorOfferController.refreshContractorPerformance(accId);
+        Test.stopTest();
+
+        System.assertNotEquals(null, snapshot.Id, 'Should return a snapshot');
+        System.assert(snapshot.TotalOffersInPeriod__c >= 0, 'Should have a total offers count');
+    }
+
+    @IsTest
+    static void testSearchContractorAccounts() {
+        Test.startTest();
+        List<Account> results = ContractorOfferController.searchContractorAccounts('Test');
+        Test.stopTest();
+
+        System.assert(results.size() > 0, 'Should find at least the test contractor account');
+    }
 }

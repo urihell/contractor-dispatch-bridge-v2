@@ -1,6 +1,9 @@
 <template>
     <lightning-card title="Contractor Dispatch Bridge" icon-name={cardIconName}>
         <div slot="actions">
+            <lightning-button label="Create Offer" variant="brand" icon-name="utility:add"
+                onclick={handleOpenCreateOffer} class="slds-m-right_small"
+                disabled={disableCreateOffer}></lightning-button>
             <template lwc:if={hasOffer}>
                 <lightning-badge label={riskBadgeLabel} class={riskBadgeClass}></lightning-badge>
                 <span class="slds-m-left_small slds-text-body_small">
@@ -132,10 +135,13 @@
                     <lightning-button label="Reject Counter"
                         onclick={handleRejectCounter}
                         disabled={disableRejectCounter}></lightning-button>
+                    <lightning-button label="Schedule in FSL" variant="brand-outline"
+                        onclick={handleScheduleInFSL}
+                        disabled={disableScheduleInFSL}></lightning-button>
                     <lightning-button label="Re-route Offer"
-                        onclick={handleReroute}></lightning-button>
+                        onclick={handleOpenReroute}></lightning-button>
                     <lightning-button label="Create Exception"
-                        onclick={handleCreateException}></lightning-button>
+                        onclick={handleOpenException}></lightning-button>
                 </lightning-button-group>
             </div>
 
@@ -147,4 +153,105 @@
             </div>
         </template>
     </lightning-card>
+
+    <!-- Create Offer Modal -->
+    <template lwc:if={showCreateOfferModal}>
+        <section class="slds-modal slds-fade-in-open">
+            <div class="slds-modal__container">
+                <header class="slds-modal__header">
+                    <button class="slds-button slds-button_icon slds-modal__close slds-button_icon-inverse"
+                        onclick={handleCloseModals}>
+                        <lightning-icon icon-name="utility:close" size="small" variant="inverse"></lightning-icon>
+                    </button>
+                    <h2 class="slds-text-heading_medium">Create Contractor Work Offer</h2>
+                </header>
+                <div class="slds-modal__content slds-p-around_medium">
+                    <lightning-record-picker label="Contractor Account" placeholder="Search Accounts..."
+                        object-api-name="Account"
+                        onchange={handleContractorAccountSelect}
+                        class="slds-m-bottom_medium">
+                    </lightning-record-picker>
+                    <lightning-input type="datetime" label="Respond By Deadline"
+                        name="respondBy" value={createOfferRespondBy}
+                        onchange={handleRespondByChange}
+                        class="slds-m-bottom_medium"></lightning-input>
+                </div>
+                <footer class="slds-modal__footer">
+                    <lightning-button label="Cancel" onclick={handleCloseModals}
+                        class="slds-m-right_small"></lightning-button>
+                    <lightning-button label="Create & Send Offer" variant="brand"
+                        onclick={handleCreateOffer}
+                        disabled={disableCreateOfferSubmit}></lightning-button>
+                </footer>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open"></div>
+    </template>
+
+    <!-- Reroute Modal -->
+    <template lwc:if={showRerouteModal}>
+        <section class="slds-modal slds-fade-in-open">
+            <div class="slds-modal__container">
+                <header class="slds-modal__header">
+                    <button class="slds-button slds-button_icon slds-modal__close slds-button_icon-inverse"
+                        onclick={handleCloseModals}>
+                        <lightning-icon icon-name="utility:close" size="small" variant="inverse"></lightning-icon>
+                    </button>
+                    <h2 class="slds-text-heading_medium">Re-route Offer to New Contractor</h2>
+                </header>
+                <div class="slds-modal__content slds-p-around_medium">
+                    <p class="slds-m-bottom_medium slds-text-color_weak">
+                        The current offer will be expired and a new offer created for the selected contractor.
+                    </p>
+                    <lightning-record-picker label="New Contractor Account" placeholder="Search Accounts..."
+                        object-api-name="Account"
+                        onchange={handleRerouteAccountSelect}>
+                    </lightning-record-picker>
+                </div>
+                <footer class="slds-modal__footer">
+                    <lightning-button label="Cancel" onclick={handleCloseModals}
+                        class="slds-m-right_small"></lightning-button>
+                    <lightning-button label="Re-route" variant="brand"
+                        onclick={handleRerouteSubmit}
+                        disabled={disableRerouteSubmit}></lightning-button>
+                </footer>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open"></div>
+    </template>
+
+    <!-- Create Exception Modal -->
+    <template lwc:if={showExceptionModal}>
+        <section class="slds-modal slds-fade-in-open">
+            <div class="slds-modal__container">
+                <header class="slds-modal__header">
+                    <button class="slds-button slds-button_icon slds-modal__close slds-button_icon-inverse"
+                        onclick={handleCloseModals}>
+                        <lightning-icon icon-name="utility:close" size="small" variant="inverse"></lightning-icon>
+                    </button>
+                    <h2 class="slds-text-heading_medium">Create Exception</h2>
+                </header>
+                <div class="slds-modal__content slds-p-around_medium">
+                    <lightning-combobox label="Exception Type" value={exceptionType}
+                        options={exceptionTypeOptions}
+                        onchange={handleExceptionTypeChange}
+                        class="slds-m-bottom_medium"></lightning-combobox>
+                    <lightning-combobox label="Severity" value={exceptionSeverity}
+                        options={exceptionSeverityOptions}
+                        onchange={handleExceptionSeverityChange}
+                        class="slds-m-bottom_medium"></lightning-combobox>
+                    <lightning-input label="SLA Impact" value={exceptionSLAImpact}
+                        onchange={handleExceptionSLAImpactChange}
+                        placeholder="e.g., 4h delay"></lightning-input>
+                </div>
+                <footer class="slds-modal__footer">
+                    <lightning-button label="Cancel" onclick={handleCloseModals}
+                        class="slds-m-right_small"></lightning-button>
+                    <lightning-button label="Create Exception" variant="brand"
+                        onclick={handleExceptionSubmit}></lightning-button>
+                </footer>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open"></div>
+    </template>
 </template>

@@ -312,4 +312,64 @@ public with sharing class ContractorOfferController {
             throw new AuraHandledException(e.getMessage());
         }
     }
+
+    @AuraEnabled
+    public static ContractorWorkOffer__c createAndSendOffer(
+        Id serviceAppointmentId,
+        Id contractorAccountId,
+        DateTime respondBy
+    ) {
+        try {
+            ContractorWorkOffer__c offer = ContractorWorkOfferService.createOffer(
+                serviceAppointmentId, contractorAccountId, respondBy
+            );
+            ContractorWorkOfferService.sendOffer(offer.Id);
+            return [
+                SELECT Id, Name, Status__c, ContractorAccount__r.Name
+                FROM ContractorWorkOffer__c
+                WHERE Id = :offer.Id
+                WITH SECURITY_ENFORCED
+                LIMIT 1
+            ];
+        } catch (ContractorDispatchException e) {
+            throw new AuraHandledException(e.getMessage());
+        }
+    }
+
+    @AuraEnabled
+    public static void scheduleOfferInFSL(Id offerId) {
+        try {
+            ContractorFSLSchedulingService.scheduleInFSL(offerId);
+        } catch (ContractorDispatchException e) {
+            throw new AuraHandledException(e.getMessage());
+        }
+    }
+
+    @AuraEnabled
+    public static ContractorPerformanceSnapshot__c refreshContractorPerformance(Id contractorAccountId) {
+        try {
+            Date periodStart = Date.today().addDays(-30);
+            Date periodEnd = Date.today();
+            return ContractorPerformanceService.generateSnapshot(contractorAccountId, periodStart, periodEnd);
+        } catch (Exception e) {
+            throw new AuraHandledException(e.getMessage());
+        }
+    }
+
+    @AuraEnabled(cacheable=true)
+    public static List<Account> searchContractorAccounts(String searchTerm) {
+        try {
+            String likeFilter = '%' + String.escapeSingleQuotes(searchTerm) + '%';
+            return [
+                SELECT Id, Name
+                FROM Account
+                WHERE Name LIKE :likeFilter
+                WITH SECURITY_ENFORCED
+                ORDER BY Name
+                LIMIT 10
+            ];
+        } catch (Exception e) {
+            throw new AuraHandledException(e.getMessage());
+        }
+    }
 }

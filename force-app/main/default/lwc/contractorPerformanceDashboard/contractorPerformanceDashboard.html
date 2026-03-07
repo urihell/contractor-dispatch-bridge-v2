@@ -1,5 +1,9 @@
 <template>
     <lightning-card title="Contractor Performance" icon-name="standard:dashboard">
+        <div slot="actions">
+            <lightning-button-icon icon-name="utility:refresh" alternative-text="Refresh snapshot"
+                onclick={handleRefresh} disabled={isRefreshing}></lightning-button-icon>
+        </div>
         <template lwc:if={isLoading}>
             <lightning-spinner alternative-text="Loading performance data" size="medium"></lightning-spinner>
         </template>

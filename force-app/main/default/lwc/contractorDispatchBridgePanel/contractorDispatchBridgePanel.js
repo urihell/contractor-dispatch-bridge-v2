@@ -7,6 +7,9 @@ import createServiceAppointmentForWorkOrder from '@salesforce/apex/ContractorOff
 import approveCounterProposal from '@salesforce/apex/ContractorOfferController.approveCounterProposal';
 import rejectCounterProposal from '@salesforce/apex/ContractorOfferController.rejectCounterProposal';
 import createOfferException from '@salesforce/apex/ContractorOfferController.createOfferException';
+import createAndSendOffer from '@salesforce/apex/ContractorOfferController.createAndSendOffer';
+import scheduleOfferInFSL from '@salesforce/apex/ContractorOfferController.scheduleOfferInFSL';
+import rerouteOffer from '@salesforce/apex/ContractorOfferController.rerouteOffer';
 
 const WO_PREFIX = '0WO';
 
@@ -27,6 +30,17 @@ export default class ContractorDispatchBridgePanel extends LightningElement {
     _selectedSAId;
     _noServiceAppointments = false;
     _workOrderId;
+
+    // Modal state
+    showCreateOfferModal = false;
+    showRerouteModal = false;
+    showExceptionModal = false;
+    _createOfferAccountId;
+    createOfferRespondBy;
+    _rerouteAccountId;
+    exceptionType = 'Other';
+    exceptionSeverity = 'Medium';
+    exceptionSLAImpact = '';
 
     connectedCallback() {
         this._detectContextAndLoad();
@@ -219,6 +233,43 @@ export default class ContractorDispatchBridgePanel extends LightningElement {
         return this._isWorkOrderContext ? 'standard:work_order' : 'standard:service_appointment';
     }
 
+    get disableCreateOffer() {
+        return !this._resolvedServiceAppointmentId || this._noServiceAppointments;
+    }
+
+    get disableCreateOfferSubmit() {
+        return !this._createOfferAccountId || !this.createOfferRespondBy;
+    }
+
+    get disableRerouteSubmit() {
+        return !this._rerouteAccountId;
+    }
+
+    get disableScheduleInFSL() {
+        return this.currentOffer?.Status__c !== 'Accepted';
+    }
+
+    get exceptionTypeOptions() {
+        return [
+            { label: 'Parts', value: 'Parts' },
+            { label: 'Access', value: 'Access' },
+            { label: 'Permit', value: 'Permit' },
+            { label: 'Capacity', value: 'Capacity' },
+            { label: 'Scope Mismatch', value: 'ScopeMismatch' },
+            { label: 'Safety', value: 'Safety' },
+            { label: 'Other', value: 'Other' }
+        ];
+    }
+
+    get exceptionSeverityOptions() {
+        return [
+            { label: 'Critical', value: 'Critical' },
+            { label: 'High', value: 'High' },
+            { label: 'Medium', value: 'Medium' },
+            { label: 'Low', value: 'Low' }
+        ];
+    }
+
     // --- SLA Timer ---
 
     _startSLATimer() {
@@ -282,18 +333,107 @@ export default class ContractorDispatchBridgePanel extends LightningElement {
         }
     }
 
-    async handleReroute() {
-        this._showToast('Info', 'Re-route: Select a new contractor account to re-route this offer.', 'info');
+    // --- Schedule in FSL ---
+
+    async handleScheduleInFSL() {
+        try {
+            this.isLoading = true;
+            await scheduleOfferInFSL({ offerId: this.currentOffer.Id });
+            this._showToast('Success', 'Offer scheduled in Field Service', 'success');
+            await this._refresh();
+        } catch (error) {
+            this._showToast('Error', error.body?.message || 'Failed to schedule', 'error');
+        } finally {
+            this.isLoading = false;
+        }
     }
 
-    async handleCreateException() {
+    // --- Create Offer Modal ---
+
+    handleOpenCreateOffer() {
+        const tomorrow = new Date();
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        this.createOfferRespondBy = tomorrow.toISOString();
+        this._createOfferAccountId = null;
+        this.showCreateOfferModal = true;
+    }
+
+    handleContractorAccountSelect(event) {
+        this._createOfferAccountId = event.detail.recordId;
+    }
+
+    handleRespondByChange(event) {
+        this.createOfferRespondBy = event.detail.value;
+    }
+
+    async handleCreateOffer() {
         try {
+            this.showCreateOfferModal = false;
+            this.isLoading = true;
+            await createAndSendOffer({
+                serviceAppointmentId: this._resolvedServiceAppointmentId,
+                contractorAccountId: this._createOfferAccountId,
+                respondBy: this.createOfferRespondBy
+            });
+            this._showToast('Success', 'Offer created and sent', 'success');
+            await this._refresh();
+        } catch (error) {
+            this._showToast('Error', error.body?.message || 'Failed to create offer', 'error');
+        } finally {
+            this.isLoading = false;
+        }
+    }
+
+    // --- Reroute Modal ---
+
+    handleOpenReroute() {
+        this._rerouteAccountId = null;
+        this.showRerouteModal = true;
+    }
+
+    handleRerouteAccountSelect(event) {
+        this._rerouteAccountId = event.detail.recordId;
+    }
+
+    async handleRerouteSubmit() {
+        try {
+            this.showRerouteModal = false;
+            this.isLoading = true;
+            await rerouteOffer({
+                offerId: this.currentOffer.Id,
+                newContractorAccountId: this._rerouteAccountId
+            });
+            this._showToast('Success', 'Offer re-routed to new contractor', 'success');
+            await this._refresh();
+        } catch (error) {
+            this._showToast('Error', error.body?.message || 'Failed to reroute', 'error');
+        } finally {
+            this.isLoading = false;
+        }
+    }
+
+    // --- Exception Modal ---
+
+    handleOpenException() {
+        this.exceptionType = 'Other';
+        this.exceptionSeverity = 'Medium';
+        this.exceptionSLAImpact = '';
+        this.showExceptionModal = true;
+    }
+
+    handleExceptionTypeChange(event) { this.exceptionType = event.detail.value; }
+    handleExceptionSeverityChange(event) { this.exceptionSeverity = event.detail.value; }
+    handleExceptionSLAImpactChange(event) { this.exceptionSLAImpact = event.detail.value; }
+
+    async handleExceptionSubmit() {
+        try {
+            this.showExceptionModal = false;
             this.isLoading = true;
             await createOfferException({
                 offerId: this.currentOffer.Id,
-                exceptionType: 'Other',
-                severity: 'Medium',
-                slaImpact: 'To be determined'
+                exceptionType: this.exceptionType,
+                severity: this.exceptionSeverity,
+                slaImpact: this.exceptionSLAImpact
             });
             this._showToast('Success', 'Exception created', 'success');
             await this._refresh();
@@ -302,6 +442,12 @@ export default class ContractorDispatchBridgePanel extends LightningElement {
         } finally {
             this.isLoading = false;
         }
+    }
+
+    handleCloseModals() {
+        this.showCreateOfferModal = false;
+        this.showRerouteModal = false;
+        this.showExceptionModal = false;
     }
 
     async _refresh() {
