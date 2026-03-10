@@ -1,4 +1,4 @@
-public with sharing class ContractorWorkOfferService {
+public without sharing class ContractorWorkOfferService {
 
     private static final Map<String, Set<String>> VALID_TRANSITIONS = new Map<String, Set<String>>{
         'Draft' => new Set<String>{ 'Offered' },
@@ -14,11 +14,13 @@ public with sharing class ContractorWorkOfferService {
     public static ContractorWorkOffer__c createOffer(
         Id serviceAppointmentId,
         Id contractorAccountId,
+        Id serviceResourceId,
         DateTime respondBy
     ) {
         ContractorWorkOffer__c offer = new ContractorWorkOffer__c(
             ServiceAppointment__c = serviceAppointmentId,
             ContractorAccount__c = contractorAccountId,
+            ProposedServiceResource__c = serviceResourceId,
             RespondBy__c = respondBy,
             Status__c = 'Draft',
             OfferVersion__c = 1
@@ -33,6 +35,10 @@ public with sharing class ContractorWorkOfferService {
     public static void sendOffer(Id offerId) {
         ContractorWorkOffer__c offer = getOffer(offerId);
         validateTransition(offer.Status__c, 'Offered');
+
+        if (offer.ProposedServiceResource__c != null) {
+            assignAndScheduleSA(offer.ServiceAppointment__c, offer.ProposedServiceResource__c, offer.ProposedStartTime__c, offer.ProposedEndTime__c);
+        }
 
         offer.Status__c = 'Offered';
         offer.OfferedAt__c = DateTime.now();
@@ -60,8 +66,20 @@ public with sharing class ContractorWorkOfferService {
         );
         insert response;
 
+        // Update SA status to Dispatched
+        if (offer.ServiceAppointment__c != null) {
+            ServiceAppointment sa = [
+                SELECT Id, Status FROM ServiceAppointment
+                WHERE Id = :offer.ServiceAppointment__c LIMIT 1
+            ];
+            sa.Status = 'Dispatched';
+            update sa;
+        }
+
         offer.Status__c = 'Accepted';
-        offer.ProposedServiceResource__c = proposedResourceId;
+        if (proposedResourceId != null) {
+            offer.ProposedServiceResource__c = proposedResourceId;
+        }
         offer.LastContractorAction__c = 'Accepted';
         offer.LastContractorActionTime__c = DateTime.now();
         update offer;
@@ -79,6 +97,10 @@ public with sharing class ContractorWorkOfferService {
             DeclineReasonDetail__c = detail
         );
         insert response;
+
+        if (offer.ServiceAppointment__c != null) {
+            handleDeclinedSA(offer.ServiceAppointment__c, offer.ProposedServiceResource__c);
+        }
 
         offer.Status__c = 'Declined';
         offer.LastContractorAction__c = 'Declined - ' + reason;
@@ -120,7 +142,6 @@ public with sharing class ContractorWorkOfferService {
             FROM ContractorOfferResponse__c
             WHERE ContractorWorkOffer__c = :offerId
             AND ResponseType__c = 'Counter'
-            WITH SECURITY_ENFORCED
             ORDER BY RespondedAt__c DESC
             LIMIT 1
         ];
@@ -130,6 +151,22 @@ public with sharing class ContractorWorkOfferService {
             offer.ProposedStartTime__c = responses[0].CounterProposedStart__c;
             offer.ProposedEndTime__c = responses[0].CounterProposedEnd__c;
         }
+
+        // Update SA status to Dispatched
+        if (offer.ServiceAppointment__c != null) {
+            ServiceAppointment sa = [
+                SELECT Id, Status FROM ServiceAppointment
+                WHERE Id = :offer.ServiceAppointment__c LIMIT 1
+            ];
+            sa.Status = 'Dispatched';
+            // Update schedule times if counter-proposed
+            if (!responses.isEmpty()) {
+                sa.SchedStartTime = responses[0].CounterProposedStart__c;
+                sa.SchedEndTime = responses[0].CounterProposedEnd__c;
+            }
+            update sa;
+        }
+
         update offer;
     }
 
@@ -151,7 +188,7 @@ public with sharing class ContractorWorkOfferService {
         update offer;
     }
 
-    public static ContractorWorkOffer__c rerouteOffer(Id offerId, Id newContractorAccountId) {
+    public static ContractorWorkOffer__c rerouteOffer(Id offerId, Id newServiceResourceId) {
         ContractorWorkOffer__c oldOffer = getOffer(offerId);
 
         if (oldOffer.Status__c != 'Declined' && oldOffer.Status__c != 'Expired') {
@@ -159,9 +196,15 @@ public with sharing class ContractorWorkOfferService {
             update oldOffer;
         }
 
+        ServiceResource sr = [
+            SELECT Id, AccountId FROM ServiceResource
+            WHERE Id = :newServiceResourceId LIMIT 1
+        ];
+
         ContractorWorkOffer__c newOffer = new ContractorWorkOffer__c(
             ServiceAppointment__c = oldOffer.ServiceAppointment__c,
-            ContractorAccount__c = newContractorAccountId,
+            ContractorAccount__c = sr.AccountId,
+            ProposedServiceResource__c = newServiceResourceId,
             RespondBy__c = oldOffer.RespondBy__c,
             Status__c = 'Draft',
             OfferVersion__c = 1,
@@ -175,6 +218,82 @@ public with sharing class ContractorWorkOfferService {
         return newOffer;
     }
 
+    // --- Private helpers ---
+
+    private static void assignAndScheduleSA(Id saId, Id serviceResourceId, DateTime proposedStart, DateTime proposedEnd) {
+        ServiceAppointment sa = [
+            SELECT Id, Status, SchedStartTime, SchedEndTime, EarliestStartTime, DueDate
+            FROM ServiceAppointment
+            WHERE Id = :saId LIMIT 1
+        ];
+
+        // Set schedule times — use proposed times if available, otherwise use earliest/due
+        sa.SchedStartTime = proposedStart != null ? proposedStart : sa.EarliestStartTime;
+        sa.SchedEndTime = proposedEnd != null ? proposedEnd : sa.DueDate;
+        sa.Status = 'Scheduled';
+        update sa;
+
+        // Create AssignedResource if not already assigned
+        List<AssignedResource> existing = [
+            SELECT Id FROM AssignedResource
+            WHERE ServiceAppointmentId = :saId
+            AND ServiceResourceId = :serviceResourceId
+            LIMIT 1
+        ];
+        if (existing.isEmpty()) {
+            insert new AssignedResource(
+                ServiceAppointmentId = saId,
+                ServiceResourceId = serviceResourceId
+            );
+        }
+    }
+
+    private static void handleDeclinedSA(Id originalSaId, Id declinedResourceId) {
+        ServiceAppointment originalSa = [
+            SELECT Id, ParentRecordId, EarliestStartTime, DueDate, Duration,
+                   Street, City, State, PostalCode, Country, Description, Status
+            FROM ServiceAppointment
+            WHERE Id = :originalSaId LIMIT 1
+        ];
+
+        // Clone the SA for re-dispatch
+        ServiceAppointment clonedSa = new ServiceAppointment(
+            ParentRecordId = originalSa.ParentRecordId,
+            EarliestStartTime = originalSa.EarliestStartTime,
+            DueDate = originalSa.DueDate,
+            Duration = originalSa.Duration,
+            Street = originalSa.Street,
+            City = originalSa.City,
+            State = originalSa.State,
+            PostalCode = originalSa.PostalCode,
+            Country = originalSa.Country,
+            Description = originalSa.Description,
+            Status = 'None'
+        );
+        insert clonedSa;
+
+        // Cancel the original SA
+        originalSa.Status = 'Canceled';
+        update originalSa;
+
+        // Add ResourcePreference exclusion on the parent Work Order
+        if (originalSa.ParentRecordId != null && declinedResourceId != null) {
+            List<ResourcePreference> existingPrefs = [
+                SELECT Id FROM ResourcePreference
+                WHERE RelatedRecordId = :originalSa.ParentRecordId
+                AND ServiceResourceId = :declinedResourceId
+                LIMIT 1
+            ];
+            if (existingPrefs.isEmpty()) {
+                insert new ResourcePreference(
+                    RelatedRecordId = originalSa.ParentRecordId,
+                    ServiceResourceId = declinedResourceId,
+                    PreferenceType = 'Excluded'
+                );
+            }
+        }
+    }
+
     private static ContractorWorkOffer__c getOffer(Id offerId) {
         List<ContractorWorkOffer__c> offers = [
             SELECT Id, Status__c, ServiceAppointment__c, ContractorAccount__c,
@@ -183,7 +302,6 @@ public with sharing class ContractorWorkOfferService {
                    RiskLevel__c, LastContractorAction__c, LastContractorActionTime__c
             FROM ContractorWorkOffer__c
             WHERE Id = :offerId
-            WITH SECURITY_ENFORCED
             LIMIT 1
         ];
         if (offers.isEmpty()) {

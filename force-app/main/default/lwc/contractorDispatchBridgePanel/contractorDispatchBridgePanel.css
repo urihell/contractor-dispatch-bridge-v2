@@ -13,3 +13,16 @@
     0%, 100% { opacity: 1; }
     50% { opacity: 0.5; }
 }
+
+.candidate-row {
+    cursor: pointer;
+}
+
+.candidate-row:hover {
+    background-color: var(--slds-g-color-neutral-base-95, #f3f3f3);
+}
+
+.candidate-row.selected {
+    border-color: var(--slds-g-color-brand-base-50, #0176d3);
+    background-color: var(--slds-g-color-brand-base-95, #eef4ff);
+}

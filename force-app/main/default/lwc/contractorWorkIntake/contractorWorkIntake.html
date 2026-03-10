@@ -1,5 +1,25 @@
 <template>
-    <lightning-card title="My Work Offers" icon-name="standard:work_order">
+    <lightning-card title={cardTitle} icon-name="standard:work_order">
+        <!-- Inline Messages (Experience Cloud doesn't support ShowToastEvent) -->
+        <template lwc:if={hasError}>
+            <div class="slds-notify slds-notify_alert slds-alert_error slds-m-around_small" role="alert">
+                <lightning-icon icon-name="utility:error" size="x-small" variant="inverse" class="slds-m-right_x-small"></lightning-icon>
+                <span>{errorMessage}</span>
+                <lightning-button-icon icon-name="utility:close" alternative-text="Dismiss"
+                    variant="bare-inverse" onclick={handleDismissMessage}
+                    class="slds-notify__close"></lightning-button-icon>
+            </div>
+        </template>
+        <template lwc:if={hasSuccess}>
+            <div class="slds-notify slds-notify_alert slds-alert_success slds-m-around_small" role="alert">
+                <lightning-icon icon-name="utility:success" size="x-small" variant="inverse" class="slds-m-right_x-small"></lightning-icon>
+                <span>{successMessage}</span>
+                <lightning-button-icon icon-name="utility:close" alternative-text="Dismiss"
+                    variant="bare-inverse" onclick={handleDismissMessage}
+                    class="slds-notify__close"></lightning-button-icon>
+            </div>
+        </template>
+
         <!-- Filter Tabs -->
         <div class="slds-p-around_medium slds-border_bottom">
             <lightning-button-group>
@@ -24,7 +44,7 @@
         <!-- Offer List -->
         <div class="slds-p-around_medium">
             <template for:each={filteredOffers} for:item="offer">
-                <div key={offer.Id} class="slds-box slds-m-bottom_small offer-card"
+                <div key={offer.Id} class={offer.cardClass}
                     onclick={handleSelectOffer} data-offer-id={offer.Id}>
                     <div class="slds-grid slds-grid_vertical-align-center">
                         <div class="slds-col slds-grow">
@@ -35,12 +55,13 @@
                             <p class="slds-text-body_small slds-m-top_xx-small">
                                 <lightning-icon icon-name="utility:clock" size="xx-small" class="slds-m-right_xx-small"></lightning-icon>
                                 Respond by:
-                                <lightning-relative-date-time value={offer.RespondBy__c}></lightning-relative-date-time>
+                                <lightning-formatted-date-time value={offer.RespondBy__c}
+                                    month="short" day="2-digit" hour="2-digit" minute="2-digit">
+                                </lightning-formatted-date-time>
                             </p>
-                            <template lwc:if={offer.ServiceAppointment__r}>
+                            <template lwc:if={offer.ServiceAppointment__r.AppointmentNumber}>
                                 <p class="slds-text-body_small">
-                                    <lightning-icon icon-name="utility:location" size="xx-small" class="slds-m-right_xx-small"></lightning-icon>
-                                    {offer.ServiceAppointment__r.Street}, {offer.ServiceAppointment__r.City}
+                                    SA: {offer.ServiceAppointment__r.AppointmentNumber}
                                 </p>
                             </template>
                         </div>
@@ -89,12 +110,12 @@
                         <template lwc:if={jobPack.workOrder}>
                             <h3 class="slds-text-heading_small slds-m-bottom_small">Work Details</h3>
                             <dl class="slds-dl_horizontal slds-m-bottom_medium">
-                                <dt class="slds-dl_horizontal__label">Work Type:</dt>
-                                <dd class="slds-dl_horizontal__detail">{jobPack.workOrder.WorkType.Name}</dd>
+                                <dt class="slds-dl_horizontal__label">Work Order:</dt>
+                                <dd class="slds-dl_horizontal__detail">{jobPack.workOrder.WorkOrderNumber}</dd>
                                 <dt class="slds-dl_horizontal__label">Subject:</dt>
                                 <dd class="slds-dl_horizontal__detail">{jobPack.workOrder.Subject}</dd>
-                                <dt class="slds-dl_horizontal__label">Contact:</dt>
-                                <dd class="slds-dl_horizontal__detail">{jobPack.workOrder.Contact.Name}</dd>
+                                <dt class="slds-dl_horizontal__label">Priority:</dt>
+                                <dd class="slds-dl_horizontal__detail">{jobPack.workOrder.Priority}</dd>
                             </dl>
                             <template lwc:if={jobPack.workOrder.Description}>
                                 <h3 class="slds-text-heading_small slds-m-bottom_small">Access Instructions</h3>

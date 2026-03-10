@@ -137,6 +137,15 @@ public with sharing class ContractorOfferController {
     }
 
     @AuraEnabled(cacheable=true)
+    public static Map<String, Object> resolveCurrentContractor() {
+        try {
+            return ContractorPortalQueryHelper.resolveCurrentContractor();
+        } catch (Exception e) {
+            throw new AuraHandledException(e.getMessage());
+        }
+    }
+
+    @AuraEnabled(cacheable=true)
     public static List<ContractorWorkOffer__c> getOffersForContractor(Id contractorAccountId) {
         try {
             return ContractorPortalQueryHelper.getOffersForContractor(contractorAccountId);
@@ -145,10 +154,17 @@ public with sharing class ContractorOfferController {
         }
     }
 
-    @AuraEnabled(cacheable=true)
+    @AuraEnabled
     public static Map<String, Object> getOfferWithJobPack(Id offerId) {
         try {
-            return ContractorPortalQueryHelper.getOfferWithJobPack(offerId);
+            Map<String, Object> jobPack = ContractorPortalQueryHelper.getOfferWithJobPack(offerId);
+            ContractorWorkOffer__c offer = (ContractorWorkOffer__c) jobPack.get('offer');
+            if (offer != null && offer.Status__c == 'Offered') {
+                ContractorWorkOfferService.markViewed(offerId);
+                offer.Status__c = 'Viewed';
+                jobPack.put('offer', offer);
+            }
+            return jobPack;
         } catch (Exception e) {
             throw new AuraHandledException(e.getMessage());
         }
@@ -206,7 +222,6 @@ public with sharing class ContractorOfferController {
             ContractorWorkOffer__c offer = [
                 SELECT ServiceAppointment__c FROM ContractorWorkOffer__c
                 WHERE Id = :offerId
-                WITH SECURITY_ENFORCED
                 LIMIT 1
             ];
             return ContractorExceptionService.createException(
@@ -238,29 +253,15 @@ public with sharing class ContractorOfferController {
     }
 
     @AuraEnabled
-    public static ContractorWorkOffer__c rerouteOffer(Id offerId, Id newContractorAccountId) {
+    public static ContractorWorkOffer__c rerouteOffer(Id offerId, Id newServiceResourceId) {
         try {
-            return ContractorWorkOfferService.rerouteOffer(offerId, newContractorAccountId);
-        } catch (ContractorDispatchException e) {
-            throw new AuraHandledException(e.getMessage());
-        }
-    }
-
-    @AuraEnabled
-    public static ContractorWorkOffer__c createAndSendOffer(
-        Id serviceAppointmentId,
-        Id contractorAccountId,
-        DateTime respondBy
-    ) {
-        try {
-            ContractorWorkOffer__c offer = ContractorWorkOfferService.createOffer(
-                serviceAppointmentId, contractorAccountId, respondBy
-            );
-            ContractorWorkOfferService.sendOffer(offer.Id);
+            ContractorWorkOffer__c newOffer = ContractorWorkOfferService.rerouteOffer(offerId, newServiceResourceId);
+            ContractorWorkOfferService.sendOffer(newOffer.Id);
             return [
-                SELECT Id, Name, Status__c, ContractorAccount__r.Name
+                SELECT Id, Name, Status__c, ContractorAccount__r.Name,
+                       ProposedServiceResource__r.Name
                 FROM ContractorWorkOffer__c
-                WHERE Id = :offer.Id
+                WHERE Id = :newOffer.Id
                 WITH SECURITY_ENFORCED
                 LIMIT 1
             ];
@@ -270,9 +271,43 @@ public with sharing class ContractorOfferController {
     }
 
     @AuraEnabled
-    public static void scheduleOfferInFSL(Id offerId) {
+    public static List<Map<String, Object>> getCandidateContractors(
+        Id serviceAppointmentId,
+        Id schedulingPolicyId
+    ) {
         try {
-            ContractorFSLSchedulingService.scheduleInFSL(offerId);
+            return ContractorFSLSchedulingService.getCandidates(serviceAppointmentId, schedulingPolicyId);
+        } catch (Exception e) {
+            throw new AuraHandledException(e.getMessage());
+        }
+    }
+
+    @AuraEnabled
+    public static ContractorWorkOffer__c createAndSendOffer(
+        Id serviceAppointmentId,
+        Id serviceResourceId,
+        DateTime respondBy
+    ) {
+        try {
+            // Resolve contractor Account from ServiceResource.AccountId
+            ServiceResource sr = [
+                SELECT Id, AccountId FROM ServiceResource
+                WHERE Id = :serviceResourceId
+                WITH SECURITY_ENFORCED
+                LIMIT 1
+            ];
+            ContractorWorkOffer__c offer = ContractorWorkOfferService.createOffer(
+                serviceAppointmentId, sr.AccountId, serviceResourceId, respondBy
+            );
+            ContractorWorkOfferService.sendOffer(offer.Id);
+            return [
+                SELECT Id, Name, Status__c, ContractorAccount__r.Name,
+                       ProposedServiceResource__r.Name
+                FROM ContractorWorkOffer__c
+                WHERE Id = :offer.Id
+                WITH SECURITY_ENFORCED
+                LIMIT 1
+            ];
         } catch (ContractorDispatchException e) {
             throw new AuraHandledException(e.getMessage());
         }

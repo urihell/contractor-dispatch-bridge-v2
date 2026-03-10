@@ -6,3 +6,8 @@
 .offer-card:hover {
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
+
+.offer-declined {
+    opacity: 0.5;
+    pointer-events: none;
+}

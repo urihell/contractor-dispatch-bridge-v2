@@ -1,5 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
+import { subscribe, unsubscribe, onError } from 'lightning/empApi';
 import getOffersForServiceAppointment from '@salesforce/apex/ContractorOfferController.getOffersForServiceAppointment';
 import getOfferDetails from '@salesforce/apex/ContractorOfferController.getOfferDetails';
 import resolveWorkOrderContext from '@salesforce/apex/ContractorOfferController.resolveWorkOrderContext';
@@ -8,7 +9,7 @@ import approveCounterProposal from '@salesforce/apex/ContractorOfferController.a
 import rejectCounterProposal from '@salesforce/apex/ContractorOfferController.rejectCounterProposal';
 import createOfferException from '@salesforce/apex/ContractorOfferController.createOfferException';
 import createAndSendOffer from '@salesforce/apex/ContractorOfferController.createAndSendOffer';
-import scheduleOfferInFSL from '@salesforce/apex/ContractorOfferController.scheduleOfferInFSL';
+import getCandidateContractors from '@salesforce/apex/ContractorOfferController.getCandidateContractors';
 import rerouteOffer from '@salesforce/apex/ContractorOfferController.rerouteOffer';
 
 const WO_PREFIX = '0WO';
@@ -31,19 +32,28 @@ export default class ContractorDispatchBridgePanel extends LightningElement {
     _noServiceAppointments = false;
     _workOrderId;
 
+    // Platform Event subscription
+    _subscription = null;
+    _OFFER_UPDATE_CHANNEL = '/event/ContractorOfferUpdate__e';
+
     // Modal state
     showCreateOfferModal = false;
     showRerouteModal = false;
     showExceptionModal = false;
-    _createOfferAccountId;
+    _candidates = [];
+    _selectedServiceResourceId;
+    _loadingCandidates = false;
     createOfferRespondBy;
-    _rerouteAccountId;
+    _rerouteCandidates = [];
+    _selectedRerouteResourceId;
+    _loadingRerouteCandidates = false;
     exceptionType = 'Other';
     exceptionSeverity = 'Medium';
     exceptionSLAImpact = '';
 
     connectedCallback() {
         this._detectContextAndLoad();
+        this._subscribeToOfferUpdates();
     }
 
     async _detectContextAndLoad() {
@@ -237,17 +247,7 @@ export default class ContractorDispatchBridgePanel extends LightningElement {
         return !this._resolvedServiceAppointmentId || this._noServiceAppointments;
     }
 
-    get disableCreateOfferSubmit() {
-        return !this._createOfferAccountId || !this.createOfferRespondBy;
-    }
 
-    get disableRerouteSubmit() {
-        return !this._rerouteAccountId;
-    }
-
-    get disableScheduleInFSL() {
-        return this.currentOffer?.Status__c !== 'Accepted';
-    }
 
     get exceptionTypeOptions() {
         return [
@@ -303,6 +303,36 @@ export default class ContractorDispatchBridgePanel extends LightningElement {
 
     disconnectedCallback() {
         this._clearSLATimer();
+        this._unsubscribeFromOfferUpdates();
+    }
+
+    _subscribeToOfferUpdates() {
+        onError(error => {
+            console.error('empApi error:', JSON.stringify(error));
+        });
+        subscribe(this._OFFER_UPDATE_CHANNEL, -1, (message) => {
+            this._handleOfferUpdateEvent(message);
+        }).then(response => {
+            this._subscription = response;
+        });
+    }
+
+    _unsubscribeFromOfferUpdates() {
+        if (this._subscription) {
+            unsubscribe(this._subscription);
+            this._subscription = null;
+        }
+    }
+
+    _handleOfferUpdateEvent(message) {
+        const eventData = message.data?.payload;
+        if (!eventData) return;
+
+        const eventSAId = eventData.ServiceAppointmentId__c;
+        // Only refresh if the event is for an SA we're currently viewing
+        if (eventSAId && eventSAId === this._resolvedServiceAppointmentId) {
+            this._refresh();
+        }
     }
 
     // --- Dispatcher Actions ---
@@ -333,37 +363,54 @@ export default class ContractorDispatchBridgePanel extends LightningElement {
         }
     }
 
-    // --- Schedule in FSL ---
-
-    async handleScheduleInFSL() {
-        try {
-            this.isLoading = true;
-            await scheduleOfferInFSL({ offerId: this.currentOffer.Id });
-            this._showToast('Success', 'Offer scheduled in Field Service', 'success');
-            await this._refresh();
-        } catch (error) {
-            this._showToast('Error', error.body?.message || 'Failed to schedule', 'error');
-        } finally {
-            this.isLoading = false;
-        }
-    }
-
     // --- Create Offer Modal ---
 
-    handleOpenCreateOffer() {
+    async handleOpenCreateOffer() {
         const tomorrow = new Date();
         tomorrow.setDate(tomorrow.getDate() + 1);
         this.createOfferRespondBy = tomorrow.toISOString();
-        this._createOfferAccountId = null;
+        this._selectedServiceResourceId = null;
+        this._candidates = [];
         this.showCreateOfferModal = true;
+        this._loadingCandidates = true;
+        try {
+            this._candidates = await getCandidateContractors({
+                serviceAppointmentId: this._resolvedServiceAppointmentId,
+                schedulingPolicyId: null
+            });
+        } catch (error) {
+            this._showToast('Error', error.body?.message || 'Failed to load candidates', 'error');
+        } finally {
+            this._loadingCandidates = false;
+        }
     }
 
-    handleContractorAccountSelect(event) {
-        this._createOfferAccountId = event.detail.recordId;
+    handleCandidateSelect(event) {
+        this._selectedServiceResourceId = event.currentTarget.dataset.resourceId;
+        this.template.querySelectorAll('.candidate-row').forEach(el => {
+            el.classList.remove('selected');
+        });
+        event.currentTarget.classList.add('selected');
     }
 
     handleRespondByChange(event) {
         this.createOfferRespondBy = event.detail.value;
+    }
+
+    get hasCandidates() {
+        return this._candidates.length > 0;
+    }
+
+    get showNoCandidatesMessage() {
+        return !this._loadingCandidates && this._candidates.length === 0;
+    }
+
+    get loadingCandidates() {
+        return this._loadingCandidates;
+    }
+
+    get disableCreateOfferSubmit() {
+        return !this._selectedServiceResourceId || !this.createOfferRespondBy;
     }
 
     async handleCreateOffer() {
@@ -372,7 +419,7 @@ export default class ContractorDispatchBridgePanel extends LightningElement {
             this.isLoading = true;
             await createAndSendOffer({
                 serviceAppointmentId: this._resolvedServiceAppointmentId,
-                contractorAccountId: this._createOfferAccountId,
+                serviceResourceId: this._selectedServiceResourceId,
                 respondBy: this.createOfferRespondBy
             });
             this._showToast('Success', 'Offer created and sent', 'success');
@@ -386,13 +433,41 @@ export default class ContractorDispatchBridgePanel extends LightningElement {
 
     // --- Reroute Modal ---
 
-    handleOpenReroute() {
-        this._rerouteAccountId = null;
+    async handleOpenReroute() {
+        this._selectedRerouteResourceId = null;
+        this._rerouteCandidates = [];
         this.showRerouteModal = true;
+        this._loadingRerouteCandidates = true;
+        try {
+            this._rerouteCandidates = await getCandidateContractors({
+                serviceAppointmentId: this.currentOffer.ServiceAppointment__c,
+                schedulingPolicyId: null
+            });
+        } catch (error) {
+            this._showToast('Error', error.body?.message || 'Failed to load candidates', 'error');
+        } finally {
+            this._loadingRerouteCandidates = false;
+        }
     }
 
-    handleRerouteAccountSelect(event) {
-        this._rerouteAccountId = event.detail.recordId;
+    handleRerouteCandidateSelect(event) {
+        this._selectedRerouteResourceId = event.currentTarget.dataset.resourceId;
+        this.template.querySelectorAll('.reroute-candidate-row').forEach(el => {
+            el.classList.remove('selected');
+        });
+        event.currentTarget.classList.add('selected');
+    }
+
+    get hasRerouteCandidates() {
+        return this._rerouteCandidates.length > 0;
+    }
+
+    get showNoRerouteCandidatesMessage() {
+        return !this._loadingRerouteCandidates && this._rerouteCandidates.length === 0;
+    }
+
+    get disableRerouteSubmit() {
+        return !this._selectedRerouteResourceId;
     }
 
     async handleRerouteSubmit() {
@@ -401,9 +476,9 @@ export default class ContractorDispatchBridgePanel extends LightningElement {
             this.isLoading = true;
             await rerouteOffer({
                 offerId: this.currentOffer.Id,
-                newContractorAccountId: this._rerouteAccountId
+                newServiceResourceId: this._selectedRerouteResourceId
             });
-            this._showToast('Success', 'Offer re-routed to new contractor', 'success');
+            this._showToast('Success', 'Offer re-routed and sent', 'success');
             await this._refresh();
         } catch (error) {
             this._showToast('Error', error.body?.message || 'Failed to reroute', 'error');

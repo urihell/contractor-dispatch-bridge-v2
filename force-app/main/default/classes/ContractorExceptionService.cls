@@ -1,4 +1,4 @@
-public with sharing class ContractorExceptionService {
+public without sharing class ContractorExceptionService {
 
     public static ContractorException__c createException(
         Id offerId,
@@ -21,7 +21,6 @@ public with sharing class ContractorExceptionService {
             ContractorWorkOffer__c offer = [
                 SELECT Id, Status__c FROM ContractorWorkOffer__c
                 WHERE Id = :offerId
-                WITH SECURITY_ENFORCED
                 LIMIT 1
             ];
             if (offer.Status__c == 'Offered' || offer.Status__c == 'Viewed' || offer.Status__c == 'CounterProposed') {

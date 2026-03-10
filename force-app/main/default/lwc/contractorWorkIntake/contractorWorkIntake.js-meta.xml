@@ -11,8 +11,8 @@
     </targets>
     <targetConfigs>
         <targetConfig targets="lightningCommunity__Default">
-            <property name="contractorAccountId" type="String" label="Contractor Account ID"
-                description="The Account ID of the contractor company. Can be set dynamically from the logged-in user context."/>
+            <property name="contractorAccountId" type="String" label="Contractor Account ID (optional)"
+                description="Leave blank to auto-resolve from the logged-in user."/>
         </targetConfig>
     </targetConfigs>
 </LightningComponentBundle>

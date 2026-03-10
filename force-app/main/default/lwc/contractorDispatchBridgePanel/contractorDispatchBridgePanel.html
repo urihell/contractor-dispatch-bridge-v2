@@ -135,9 +135,6 @@
                     <lightning-button label="Reject Counter"
                         onclick={handleRejectCounter}
                         disabled={disableRejectCounter}></lightning-button>
-                    <lightning-button label="Schedule in FSL" variant="brand-outline"
-                        onclick={handleScheduleInFSL}
-                        disabled={disableScheduleInFSL}></lightning-button>
                     <lightning-button label="Re-route Offer"
                         onclick={handleOpenReroute}></lightning-button>
                     <lightning-button label="Create Exception"
@@ -166,15 +163,40 @@
                     <h2 class="slds-text-heading_medium">Create Contractor Work Offer</h2>
                 </header>
                 <div class="slds-modal__content slds-p-around_medium">
-                    <lightning-record-picker label="Contractor Account" placeholder="Search Accounts..."
-                        object-api-name="Account"
-                        onchange={handleContractorAccountSelect}
-                        class="slds-m-bottom_medium">
-                    </lightning-record-picker>
+                    <h3 class="slds-text-heading_small slds-m-bottom_small">Available Resources (ranked by FSL grade)</h3>
+                    <template lwc:if={loadingCandidates}>
+                        <lightning-spinner alternative-text="Loading candidates" size="small"></lightning-spinner>
+                    </template>
+                    <template lwc:if={hasCandidates}>
+                        <template for:each={_candidates} for:item="candidate">
+                            <div key={candidate.serviceResourceId}
+                                class="slds-box slds-box_x-small slds-m-bottom_xx-small candidate-row"
+                                data-resource-id={candidate.serviceResourceId}
+                                onclick={handleCandidateSelect}>
+                                <div class="slds-grid slds-grid_vertical-align-center">
+                                    <div class="slds-col slds-grow">
+                                        <strong>{candidate.serviceResourceName}</strong>
+                                        <template lwc:if={candidate.isContractor}>
+                                            <lightning-badge label="Contractor" class="slds-m-left_small"></lightning-badge>
+                                        </template>
+                                        <span class="slds-m-left_small slds-text-body_small slds-text-color_weak">
+                                            {candidate.slotCount} slots available
+                                        </span>
+                                    </div>
+                                    <div class="slds-col slds-shrink">
+                                        <lightning-badge label={candidate.grade}></lightning-badge>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+                    </template>
+                    <template lwc:if={showNoCandidatesMessage}>
+                        <p class="slds-text-color_weak">No candidates found for this appointment.</p>
+                    </template>
                     <lightning-input type="datetime" label="Respond By Deadline"
                         name="respondBy" value={createOfferRespondBy}
                         onchange={handleRespondByChange}
-                        class="slds-m-bottom_medium"></lightning-input>
+                        class="slds-m-top_medium"></lightning-input>
                 </div>
                 <footer class="slds-modal__footer">
                     <lightning-button label="Cancel" onclick={handleCloseModals}
@@ -201,12 +223,38 @@
                 </header>
                 <div class="slds-modal__content slds-p-around_medium">
                     <p class="slds-m-bottom_medium slds-text-color_weak">
-                        The current offer will be expired and a new offer created for the selected contractor.
+                        The current offer will be expired and a new offer created and sent to the selected resource.
                     </p>
-                    <lightning-record-picker label="New Contractor Account" placeholder="Search Accounts..."
-                        object-api-name="Account"
-                        onchange={handleRerouteAccountSelect}>
-                    </lightning-record-picker>
+                    <h3 class="slds-text-heading_small slds-m-bottom_small">Available Resources (ranked by FSL grade)</h3>
+                    <template lwc:if={_loadingRerouteCandidates}>
+                        <lightning-spinner alternative-text="Loading candidates" size="small"></lightning-spinner>
+                    </template>
+                    <template lwc:if={hasRerouteCandidates}>
+                        <template for:each={_rerouteCandidates} for:item="candidate">
+                            <div key={candidate.serviceResourceId}
+                                class="slds-box slds-box_x-small slds-m-bottom_xx-small candidate-row reroute-candidate-row"
+                                data-resource-id={candidate.serviceResourceId}
+                                onclick={handleRerouteCandidateSelect}>
+                                <div class="slds-grid slds-grid_vertical-align-center">
+                                    <div class="slds-col slds-grow">
+                                        <strong>{candidate.serviceResourceName}</strong>
+                                        <template lwc:if={candidate.isContractor}>
+                                            <lightning-badge label="Contractor" class="slds-m-left_small"></lightning-badge>
+                                        </template>
+                                        <span class="slds-m-left_small slds-text-body_small slds-text-color_weak">
+                                            {candidate.slotCount} slots available
+                                        </span>
+                                    </div>
+                                    <div class="slds-col slds-shrink">
+                                        <lightning-badge label={candidate.grade}></lightning-badge>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+                    </template>
+                    <template lwc:if={showNoRerouteCandidatesMessage}>
+                        <p class="slds-text-color_weak">No candidates found for this appointment.</p>
+                    </template>
                 </div>
                 <footer class="slds-modal__footer">
                     <lightning-button label="Cancel" onclick={handleCloseModals}
