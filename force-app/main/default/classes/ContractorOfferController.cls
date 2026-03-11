@@ -1,6 +1,6 @@
 public with sharing class ContractorOfferController {
 
-    @AuraEnabled(cacheable=true)
+    @AuraEnabled
     public static ContractorWorkOffer__c getOfferDetails(Id offerId) {
         try {
             return [
@@ -36,7 +36,7 @@ public with sharing class ContractorOfferController {
         }
     }
 
-    @AuraEnabled(cacheable=true)
+    @AuraEnabled
     public static List<ContractorWorkOffer__c> getOffersForServiceAppointment(Id serviceAppointmentId) {
         try {
             return [
@@ -54,7 +54,7 @@ public with sharing class ContractorOfferController {
         }
     }
 
-    @AuraEnabled(cacheable=true)
+    @AuraEnabled
     public static Map<String, Object> resolveWorkOrderContext(Id workOrderId) {
         try {
             Map<String, Object> context = new Map<String, Object>();
@@ -145,7 +145,7 @@ public with sharing class ContractorOfferController {
         }
     }
 
-    @AuraEnabled(cacheable=true)
+    @AuraEnabled
     public static List<ContractorWorkOffer__c> getOffersForContractor(Id contractorAccountId) {
         try {
             return ContractorPortalQueryHelper.getOffersForContractor(contractorAccountId);
