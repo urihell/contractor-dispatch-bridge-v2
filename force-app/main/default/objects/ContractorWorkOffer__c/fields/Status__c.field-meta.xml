@@ -24,6 +24,7 @@
             <value><fullName>InExecution</fullName><default>false</default><label>In Execution</label></value>
             <value><fullName>Completed</fullName><default>false</default><label>Completed</label></value>
             <value><fullName>CannotComplete</fullName><default>false</default><label>Cannot Complete</label></value>
+            <value><fullName>Cancelled</fullName><default>false</default><label>Cancelled</label></value>
         </valueSetDefinition>
     </valueSet>
 </CustomField>

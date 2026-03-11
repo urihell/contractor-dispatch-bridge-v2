@@ -1,14 +1,14 @@
 public without sharing class ContractorWorkOfferService {
 
     private static final Map<String, Set<String>> VALID_TRANSITIONS = new Map<String, Set<String>>{
-        'Draft' => new Set<String>{ 'Offered' },
-        'Offered' => new Set<String>{ 'Viewed', 'Expired', 'ExceptionRaised' },
-        'Viewed' => new Set<String>{ 'Accepted', 'Declined', 'CounterProposed', 'ExceptionRaised' },
-        'CounterProposed' => new Set<String>{ 'Accepted', 'Declined', 'ExceptionRaised' },
-        'Accepted' => new Set<String>{ 'ScheduledInFSL' },
-        'ScheduledInFSL' => new Set<String>{ 'InExecution' },
+        'Draft' => new Set<String>{ 'Offered', 'Cancelled' },
+        'Offered' => new Set<String>{ 'Viewed', 'Expired', 'ExceptionRaised', 'Cancelled' },
+        'Viewed' => new Set<String>{ 'Accepted', 'Declined', 'CounterProposed', 'ExceptionRaised', 'Cancelled' },
+        'CounterProposed' => new Set<String>{ 'Accepted', 'Declined', 'ExceptionRaised', 'Cancelled' },
+        'Accepted' => new Set<String>{ 'ScheduledInFSL', 'Cancelled' },
+        'ScheduledInFSL' => new Set<String>{ 'InExecution', 'Cancelled' },
         'InExecution' => new Set<String>{ 'Completed', 'CannotComplete' },
-        'ExceptionRaised' => new Set<String>{ 'Offered', 'Expired' }
+        'ExceptionRaised' => new Set<String>{ 'Offered', 'Expired', 'Cancelled' }
     };
 
     public static ContractorWorkOffer__c createOffer(
@@ -178,6 +178,23 @@ public without sharing class ContractorWorkOfferService {
         offer.OfferVersion__c = offer.OfferVersion__c + 1;
         offer.OfferedAt__c = DateTime.now();
         update offer;
+    }
+
+    public static void cancelOffer(Id offerId) {
+        ContractorWorkOffer__c offer = getOffer(offerId);
+        validateTransition(offer.Status__c, 'Cancelled');
+
+        offer.Status__c = 'Cancelled';
+        update offer;
+
+        if (offer.ServiceAppointment__c != null) {
+            ServiceAppointment sa = [
+                SELECT Id, Status FROM ServiceAppointment
+                WHERE Id = :offer.ServiceAppointment__c LIMIT 1
+            ];
+            sa.Status = 'Canceled';
+            update sa;
+        }
     }
 
     public static void expireOffer(Id offerId) {

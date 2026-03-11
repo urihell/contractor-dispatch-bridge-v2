@@ -102,38 +102,133 @@ public with sharing class ContractorOfferController {
     @AuraEnabled
     public static Id createServiceAppointmentForWorkOrder(Id workOrderId) {
         try {
-            WorkOrder wo = [
-                SELECT Id, WorkTypeId, WorkType.EstimatedDuration, StartDate, EndDate
-                FROM WorkOrder
-                WHERE Id = :workOrderId
-                WITH SECURITY_ENFORCED
-                LIMIT 1
-            ];
-
-            Decimal duration = 60;
-            if (wo.WorkTypeId != null && wo.WorkType.EstimatedDuration != null) {
-                duration = wo.WorkType.EstimatedDuration;
-            }
-
-            DateTime earliest = wo.StartDate != null
-                ? DateTime.newInstance(wo.StartDate.year(), wo.StartDate.month(), wo.StartDate.day(), 8, 0, 0)
-                : DateTime.now();
-            DateTime dueDate = wo.EndDate != null
-                ? DateTime.newInstance(wo.EndDate.year(), wo.EndDate.month(), wo.EndDate.day(), 17, 0, 0)
-                : earliest.addDays(7);
-
-            ServiceAppointment sa = new ServiceAppointment(
-                ParentRecordId = workOrderId,
-                EarliestStartTime = earliest,
-                DueDate = dueDate,
-                Duration = duration,
-                Status = 'None'
-            );
-            insert sa;
-            return sa.Id;
+            return resolveOrCreateServiceAppointment(workOrderId);
         } catch (Exception e) {
             throw new AuraHandledException(e.getMessage());
         }
+    }
+
+    private static Id resolveOrCreateServiceAppointment(Id workOrderId) {
+        // 1. Return existing SA in status None if one exists
+        List<ServiceAppointment> noneSAs = [
+            SELECT Id FROM ServiceAppointment
+            WHERE ParentRecordId = :workOrderId
+            AND Status = 'None'
+            WITH SECURITY_ENFORCED
+            LIMIT 1
+        ];
+        if (!noneSAs.isEmpty()) {
+            return noneSAs[0].Id;
+        }
+
+        // 2. Clone most recent Canceled SA if one exists
+        List<ServiceAppointment> canceledSAs = [
+            SELECT Id, ParentRecordId, ContactId, Case__c, Subject, Description,
+                   WorkTypeId, ServiceTerritoryId, Duration,
+                   Street, City, State, PostalCode, Country, Requires_Contractor__c
+            FROM ServiceAppointment
+            WHERE ParentRecordId = :workOrderId
+            AND Status = 'Canceled'
+            WITH SECURITY_ENFORCED
+            ORDER BY CreatedDate DESC
+            LIMIT 1
+        ];
+        if (!canceledSAs.isEmpty()) {
+            return cloneServiceAppointment(canceledSAs[0]);
+        }
+
+        // 3. Create from scratch using Work Order fields
+        return createServiceAppointmentFromWorkOrder(workOrderId);
+    }
+
+    private static Id cloneServiceAppointment(ServiceAppointment source) {
+        DateTime earliest = DateTime.newInstance(
+            Date.today().year(), Date.today().month(), Date.today().day(), 8, 0, 0
+        );
+        DateTime dueDate = earliest.addDays(7);
+        if (source.WorkTypeId != null) {
+            List<WorkType> wts = [
+                SELECT FSL__Due_Date_Offset__c FROM WorkType
+                WHERE Id = :source.WorkTypeId LIMIT 1
+            ];
+            if (!wts.isEmpty() && wts[0].FSL__Due_Date_Offset__c != null) {
+                dueDate = earliest.addMinutes(Integer.valueOf(wts[0].FSL__Due_Date_Offset__c));
+            }
+        }
+
+        ServiceAppointment sa = new ServiceAppointment(
+            ParentRecordId = source.ParentRecordId,
+            ContactId = source.ContactId,
+            Case__c = source.Case__c,
+            Subject = source.Subject,
+            Description = source.Description,
+            WorkTypeId = source.WorkTypeId,
+            ServiceTerritoryId = source.ServiceTerritoryId,
+            Street = source.Street,
+            City = source.City,
+            State = source.State,
+            PostalCode = source.PostalCode,
+            Country = source.Country,
+            Requires_Contractor__c = source.Requires_Contractor__c,
+            EarliestStartTime = earliest,
+            DueDate = dueDate,
+            Duration = source.Duration,
+            Status = 'None'
+        );
+        insert sa;
+        return sa.Id;
+    }
+
+    private static Id createServiceAppointmentFromWorkOrder(Id workOrderId) {
+        WorkOrder wo = [
+            SELECT Id, ContactId, CaseId, Subject, Description,
+                   WorkTypeId, ServiceTerritoryId,
+                   Street, City, State, PostalCode, Country,
+                   WorkType.EstimatedDuration, WorkType.FSL__Due_Date_Offset__c
+            FROM WorkOrder
+            WHERE Id = :workOrderId
+            WITH SECURITY_ENFORCED
+            LIMIT 1
+        ];
+
+        Decimal duration = 60;
+        if (wo.WorkTypeId != null && wo.WorkType.EstimatedDuration != null) {
+            duration = wo.WorkType.EstimatedDuration;
+        }
+
+        DateTime earliest = DateTime.newInstance(
+            Date.today().year(), Date.today().month(), Date.today().day(), 8, 0, 0
+        );
+
+        DateTime dueDate;
+        if (wo.WorkTypeId != null && wo.WorkType.FSL__Due_Date_Offset__c != null) {
+            Integer offsetMinutes = Integer.valueOf(wo.WorkType.FSL__Due_Date_Offset__c);
+            dueDate = earliest.addMinutes(offsetMinutes);
+        } else {
+            dueDate = earliest.addDays(7);
+        }
+
+        ServiceAppointment sa = new ServiceAppointment(
+            ParentRecordId = workOrderId,
+            ContactId = wo.ContactId,
+            Case__c = wo.CaseId,
+            Subject = wo.Subject,
+            Description = wo.Description,
+            WorkTypeId = wo.WorkTypeId,
+            ServiceTerritoryId = wo.ServiceTerritoryId,
+            Street = wo.Street,
+            City = wo.City,
+            State = wo.State,
+            PostalCode = wo.PostalCode,
+            Country = wo.Country,
+            Requires_Contractor__c = true,
+            EarliestStartTime = earliest,
+            DueDate = dueDate,
+            Duration = duration,
+            Status = 'None'
+        );
+        insert sa;
+        return sa.Id;
     }
 
     @AuraEnabled(cacheable=true)
@@ -197,6 +292,15 @@ public with sharing class ContractorOfferController {
     public static void approveCounterProposal(Id offerId) {
         try {
             ContractorWorkOfferService.approveCounter(offerId);
+        } catch (ContractorDispatchException e) {
+            throw new AuraHandledException(e.getMessage());
+        }
+    }
+
+    @AuraEnabled
+    public static void cancelOffer(Id offerId) {
+        try {
+            ContractorWorkOfferService.cancelOffer(offerId);
         } catch (ContractorDispatchException e) {
             throw new AuraHandledException(e.getMessage());
         }
@@ -289,6 +393,18 @@ public with sharing class ContractorOfferController {
         DateTime respondBy
     ) {
         try {
+            // If the SA is canceled, clone it and use the new one
+            ServiceAppointment currentSA = [
+                SELECT Id, Status, ParentRecordId FROM ServiceAppointment
+                WHERE Id = :serviceAppointmentId
+                WITH SECURITY_ENFORCED
+                LIMIT 1
+            ];
+            Id resolvedSAId = serviceAppointmentId;
+            if (currentSA.Status == 'Canceled' && currentSA.ParentRecordId != null) {
+                resolvedSAId = resolveOrCreateServiceAppointment(currentSA.ParentRecordId);
+            }
+
             // Resolve contractor Account from ServiceResource.AccountId
             ServiceResource sr = [
                 SELECT Id, AccountId FROM ServiceResource
@@ -297,7 +413,7 @@ public with sharing class ContractorOfferController {
                 LIMIT 1
             ];
             ContractorWorkOffer__c offer = ContractorWorkOfferService.createOffer(
-                serviceAppointmentId, sr.AccountId, serviceResourceId, respondBy
+                resolvedSAId, sr.AccountId, serviceResourceId, respondBy
             );
             ContractorWorkOfferService.sendOffer(offer.Id);
             return [

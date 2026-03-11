@@ -10,9 +10,11 @@
                         <strong>{exc.ExceptionType__c}</strong>
                         <lightning-badge label={exc.Severity__c} class="slds-m-left_x-small"></lightning-badge>
                     </span>
-                    <span class="slds-m-left_small slds-text-body_small slds-text-color_weak">
-                        Owner: {exc.ExceptionOwner__r.Name}
-                    </span>
+                    <template lwc:if={exc._ownerName}>
+                        <span class="slds-m-left_small slds-text-body_small slds-text-color_weak">
+                            Owner: {exc._ownerName}
+                        </span>
+                    </template>
                     <template lwc:if={exc.SLAImpact__c}>
                         <span class="slds-m-left_small slds-text-body_small">
                             SLA Impact: {exc.SLAImpact__c}

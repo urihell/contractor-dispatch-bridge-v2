@@ -29,6 +29,7 @@ public without sharing class ContractorPortalQueryHelper {
         return [
             SELECT Id, Name, Status__c, OfferedAt__c, RespondBy__c,
                    ServiceAppointment__c, ServiceAppointment__r.AppointmentNumber,
+                   ServiceAppointment__r.ParentRecordId,
                    ProposedStartTime__c, ProposedEndTime__c,
                    ReadinessScore__c, RiskLevel__c, OfferSLABreached__c
             FROM ContractorWorkOffer__c

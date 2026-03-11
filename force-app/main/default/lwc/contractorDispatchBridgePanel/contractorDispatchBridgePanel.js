@@ -10,6 +10,7 @@ import rejectCounterProposal from '@salesforce/apex/ContractorOfferController.re
 import createOfferException from '@salesforce/apex/ContractorOfferController.createOfferException';
 import createAndSendOffer from '@salesforce/apex/ContractorOfferController.createAndSendOffer';
 import getCandidateContractors from '@salesforce/apex/ContractorOfferController.getCandidateContractors';
+import cancelOffer from '@salesforce/apex/ContractorOfferController.cancelOffer';
 import rerouteOffer from '@salesforce/apex/ContractorOfferController.rerouteOffer';
 
 const WO_PREFIX = '0WO';
@@ -31,6 +32,10 @@ export default class ContractorDispatchBridgePanel extends LightningElement {
     _selectedSAId;
     _noServiceAppointments = false;
     _workOrderId;
+
+    // Cancelled offers
+    cancelledOffers = [];
+    _expandedCancelledIds = new Set();
 
     // Platform Event subscription
     _subscription = null;
@@ -81,10 +86,11 @@ export default class ContractorDispatchBridgePanel extends LightningElement {
                 this._resolvedServiceAppointmentId = context.primaryServiceAppointmentId;
                 this._selectedSAId = context.primaryServiceAppointmentId;
 
-                const offers = context.offers || [];
-                this.offers = offers;
-                if (offers.length > 0) {
-                    this._loadOfferDetails(offers[0].Id);
+                const allOffers = context.offers || [];
+                this.cancelledOffers = allOffers.filter(o => o.Status__c === 'Cancelled');
+                this.offers = allOffers.filter(o => o.Status__c !== 'Cancelled');
+                if (this.offers.length > 0) {
+                    this._loadOfferDetails(this.offers[0].Id);
                 } else {
                     this.isLoading = false;
                 }
@@ -102,9 +108,10 @@ export default class ContractorDispatchBridgePanel extends LightningElement {
     async _loadOffersForSA(serviceAppointmentId) {
         try {
             const data = await getOffersForServiceAppointment({ serviceAppointmentId });
-            this.offers = data;
-            if (data.length > 0) {
-                this._loadOfferDetails(data[0].Id);
+            this.cancelledOffers = data.filter(o => o.Status__c === 'Cancelled');
+            this.offers = data.filter(o => o.Status__c !== 'Cancelled');
+            if (this.offers.length > 0) {
+                this._loadOfferDetails(this.offers[0].Id);
             } else {
                 this.isLoading = false;
             }
@@ -182,7 +189,31 @@ export default class ContractorDispatchBridgePanel extends LightningElement {
     }
 
     get hasNoOffers() {
-        return !this.isLoading && !this._noServiceAppointments && this.offers.length === 0;
+        return !this.isLoading && !this._noServiceAppointments && this.offers.length === 0 && this.cancelledOffers.length === 0;
+    }
+
+    get hasCancelledOffers() {
+        return this.cancelledOffers.length > 0;
+    }
+
+    get cancelledOffersDisplay() {
+        return this.cancelledOffers.map(o => ({
+            ...o,
+            isExpanded: this._expandedCancelledIds.has(o.Id),
+            contractorName: o.ContractorAccount__r?.Name || 'Unknown',
+            toggleIcon: this._expandedCancelledIds.has(o.Id) ? 'utility:chevrondown' : 'utility:chevronright'
+        }));
+    }
+
+    handleToggleCancelled(event) {
+        const offerId = event.currentTarget.dataset.offerId;
+        const updated = new Set(this._expandedCancelledIds);
+        if (updated.has(offerId)) {
+            updated.delete(offerId);
+        } else {
+            updated.add(offerId);
+        }
+        this._expandedCancelledIds = updated;
     }
 
     get noOffersMessage() {
@@ -361,6 +392,24 @@ export default class ContractorDispatchBridgePanel extends LightningElement {
         } finally {
             this.isLoading = false;
         }
+    }
+
+    async handleCancelOffer() {
+        try {
+            this.isLoading = true;
+            await cancelOffer({ offerId: this.currentOffer.Id });
+            this._showToast('Success', 'Offer cancelled', 'success');
+            await this._refresh();
+        } catch (error) {
+            this._showToast('Error', error.body?.message || 'Failed to cancel offer', 'error');
+        } finally {
+            this.isLoading = false;
+        }
+    }
+
+    get disableCancelOffer() {
+        const status = this.currentOffer?.Status__c;
+        return status === 'Cancelled' || status === 'Expired' || status === 'Completed' || status === 'CannotComplete' || status === 'InExecution';
     }
 
     // --- Create Offer Modal ---

@@ -139,6 +139,9 @@
                         onclick={handleOpenReroute}></lightning-button>
                     <lightning-button label="Create Exception"
                         onclick={handleOpenException}></lightning-button>
+                    <lightning-button label="Cancel Offer" variant="destructive"
+                        onclick={handleCancelOffer}
+                        disabled={disableCancelOffer}></lightning-button>
                 </lightning-button-group>
             </div>
 
@@ -147,6 +150,60 @@
                 <h3 class="slds-text-heading_small slds-m-bottom_small">Active Exceptions</h3>
                 <c-contractor-exception-list exceptions={activeExceptions}>
                 </c-contractor-exception-list>
+            </div>
+        </template>
+
+        <!-- Cancelled Offers -->
+        <template lwc:if={hasCancelledOffers}>
+            <div class="slds-p-around_medium cancelled-offers-section">
+                <h3 class="slds-text-heading_small slds-m-bottom_small slds-text-color_weak">Cancelled Offers</h3>
+                <template for:each={cancelledOffersDisplay} for:item="co">
+                    <div key={co.Id} class="slds-box slds-box_x-small slds-m-bottom_xx-small cancelled-offer-card">
+                        <div class="slds-grid slds-grid_vertical-align-center slds-p-around_xx-small"
+                            data-offer-id={co.Id} onclick={handleToggleCancelled} style="cursor:pointer">
+                            <lightning-icon icon-name={co.toggleIcon} size="xx-small"
+                                class="slds-m-right_small"></lightning-icon>
+                            <span class="slds-grow">
+                                <strong>{co.Name}</strong>
+                                <lightning-badge label="Cancelled" class="slds-m-left_small slds-theme_error"></lightning-badge>
+                                <span class="slds-m-left_small slds-text-body_small slds-text-color_weak">
+                                    {co.contractorName}
+                                </span>
+                            </span>
+                            <span class="slds-text-body_small slds-text-color_weak">
+                                <lightning-formatted-date-time value={co.OfferedAt__c}
+                                    month="short" day="2-digit" hour="2-digit" minute="2-digit">
+                                </lightning-formatted-date-time>
+                            </span>
+                        </div>
+                        <template lwc:if={co.isExpanded}>
+                            <div class="slds-p-around_small slds-border_top">
+                                <dl class="slds-dl_horizontal">
+                                    <dt class="slds-dl_horizontal__label">Contractor:</dt>
+                                    <dd class="slds-dl_horizontal__detail">{co.contractorName}</dd>
+                                    <dt class="slds-dl_horizontal__label">Offered At:</dt>
+                                    <dd class="slds-dl_horizontal__detail">
+                                        <lightning-formatted-date-time value={co.OfferedAt__c}
+                                            year="numeric" month="short" day="2-digit"
+                                            hour="2-digit" minute="2-digit">
+                                        </lightning-formatted-date-time>
+                                    </dd>
+                                    <dt class="slds-dl_horizontal__label">Respond By:</dt>
+                                    <dd class="slds-dl_horizontal__detail">
+                                        <lightning-formatted-date-time value={co.RespondBy__c}
+                                            year="numeric" month="short" day="2-digit"
+                                            hour="2-digit" minute="2-digit">
+                                        </lightning-formatted-date-time>
+                                    </dd>
+                                    <template lwc:if={co.LastContractorAction__c}>
+                                        <dt class="slds-dl_horizontal__label">Last Action:</dt>
+                                        <dd class="slds-dl_horizontal__detail">{co.LastContractorAction__c}</dd>
+                                    </template>
+                                </dl>
+                            </div>
+                        </template>
+                    </div>
+                </template>
             </div>
         </template>
     </lightning-card>
@@ -179,9 +236,6 @@
                                         <template lwc:if={candidate.isContractor}>
                                             <lightning-badge label="Contractor" class="slds-m-left_small"></lightning-badge>
                                         </template>
-                                        <span class="slds-m-left_small slds-text-body_small slds-text-color_weak">
-                                            {candidate.slotCount} slots available
-                                        </span>
                                     </div>
                                     <div class="slds-col slds-shrink">
                                         <lightning-badge label={candidate.grade}></lightning-badge>
@@ -241,9 +295,6 @@
                                         <template lwc:if={candidate.isContractor}>
                                             <lightning-badge label="Contractor" class="slds-m-left_small"></lightning-badge>
                                         </template>
-                                        <span class="slds-m-left_small slds-text-body_small slds-text-color_weak">
-                                            {candidate.slotCount} slots available
-                                        </span>
                                     </div>
                                     <div class="slds-col slds-shrink">
                                         <lightning-badge label={candidate.grade}></lightning-badge>

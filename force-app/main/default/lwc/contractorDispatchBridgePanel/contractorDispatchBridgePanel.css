@@ -26,3 +26,12 @@
     border-color: var(--slds-g-color-brand-base-50, #0176d3);
     background-color: var(--slds-g-color-brand-base-95, #eef4ff);
 }
+
+.cancelled-offers-section {
+    border-top: 1px solid var(--slds-g-color-border-base-1, #e5e5e5);
+}
+
+.cancelled-offer-card {
+    opacity: 0.7;
+    background-color: var(--slds-g-color-neutral-base-97, #f7f7f7);
+}

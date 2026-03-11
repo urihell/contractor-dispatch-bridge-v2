@@ -71,12 +71,20 @@ export default class ContractorWorkIntake extends LightningElement {
 
     get filteredOffers() {
         const statuses = FILTER_MAP[this.activeFilter];
-        const list = statuses ? this.offers.filter(o => statuses.includes(o.Status__c)) : this.offers;
-        return list.map(o => ({
-            ...o,
-            cardClass: 'slds-box slds-m-bottom_small offer-card' +
-                (o.Status__c === 'Declined' ? ' offer-declined' : '')
-        }));
+        const nonCancelled = this.offers.filter(o => o.Status__c !== 'Cancelled');
+        const list = statuses ? nonCancelled.filter(o => statuses.includes(o.Status__c)) : nonCancelled;
+        const ACCEPTED_STATUSES = ['Accepted', 'ScheduledInFSL', 'InExecution'];
+        return list.map(o => {
+            const woId = o.ServiceAppointment__r?.ParentRecordId;
+            const isAccepted = ACCEPTED_STATUSES.includes(o.Status__c);
+            return {
+                ...o,
+                cardClass: 'slds-box slds-m-bottom_small offer-card' +
+                    (o.Status__c === 'Declined' ? ' offer-declined' : ''),
+                showWorkOrderLink: isAccepted && !!woId,
+                workOrderUrl: woId ? `/detail/${woId}` : null
+            };
+        });
     }
 
     get hasNoOffers() {
@@ -115,6 +123,10 @@ export default class ContractorWorkIntake extends LightningElement {
     handleFilterPending() { this.activeFilter = 'Pending'; }
     handleFilterAccepted() { this.activeFilter = 'Accepted'; }
     handleFilterAttention() { this.activeFilter = 'Attention'; }
+
+    handleWorkOrderClick(event) {
+        event.stopPropagation();
+    }
 
     handleDismissMessage() {
         this.errorMessage = '';

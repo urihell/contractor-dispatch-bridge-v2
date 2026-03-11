@@ -21,7 +21,8 @@ export default class ContractorExceptionList extends LightningElement {
             return {
                 ...exc,
                 _icon: config.icon,
-                _variant: config.variant
+                _variant: config.variant,
+                _ownerName: exc.ExceptionOwner__r?.Name
             };
         });
     }

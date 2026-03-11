@@ -64,6 +64,16 @@
                                     SA: {offer.ServiceAppointment__r.AppointmentNumber}
                                 </p>
                             </template>
+                            <template lwc:if={offer.showWorkOrderLink}>
+                                <p class="slds-m-top_xx-small">
+                                    <a href={offer.workOrderUrl} onclick={handleWorkOrderClick}
+                                        data-wo-id={offer.ServiceAppointment__r.ParentRecordId}>
+                                        <lightning-icon icon-name="standard:work_order" size="xx-small"
+                                            class="slds-m-right_xx-small"></lightning-icon>
+                                        View Work Order
+                                    </a>
+                                </p>
+                            </template>
                         </div>
                         <div class="slds-col slds-shrink">
                             <lightning-icon icon-name="utility:chevronright" size="small"></lightning-icon>
