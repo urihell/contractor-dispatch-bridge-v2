@@ -20,15 +20,25 @@
             </div>
         </template>
 
-        <!-- Filter Tabs -->
+        <!-- Filter Tabs & Sort -->
         <div class="slds-p-around_medium slds-border_bottom">
-            <lightning-button-group>
-                <lightning-button label="All" variant={allVariant} onclick={handleFilterAll}></lightning-button>
-                <lightning-button label="New" variant={newVariant} onclick={handleFilterNew}></lightning-button>
-                <lightning-button label="Pending" variant={pendingVariant} onclick={handleFilterPending}></lightning-button>
-                <lightning-button label="Accepted" variant={acceptedVariant} onclick={handleFilterAccepted}></lightning-button>
-                <lightning-button label="Needs Attention" variant={attentionVariant} onclick={handleFilterAttention}></lightning-button>
-            </lightning-button-group>
+            <div class="slds-grid slds-grid_vertical-align-center">
+                <div class="slds-col slds-grow">
+                    <lightning-button-group>
+                        <lightning-button label="All" variant={allVariant} onclick={handleFilterAll}></lightning-button>
+                        <lightning-button label="New" variant={newVariant} onclick={handleFilterNew}></lightning-button>
+                        <lightning-button label="Pending" variant={pendingVariant} onclick={handleFilterPending}></lightning-button>
+                        <lightning-button label="Accepted" variant={acceptedVariant} onclick={handleFilterAccepted}></lightning-button>
+                        <lightning-button label="Needs Attention" variant={attentionVariant} onclick={handleFilterAttention}></lightning-button>
+                    </lightning-button-group>
+                </div>
+                <div class="slds-col slds-shrink">
+                    <lightning-combobox label="Sort by" value={sortField}
+                        options={sortOptions} onchange={handleSortChange}
+                        variant="label-inline" dropdown-alignment="right">
+                    </lightning-combobox>
+                </div>
+            </div>
         </div>
 
         <template lwc:if={isLoading}>

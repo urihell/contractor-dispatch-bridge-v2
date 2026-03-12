@@ -86,7 +86,9 @@
                                 {currentOffer.LastContractorAction__c}
                                 <template lwc:if={currentOffer.LastContractorActionTime__c}>
                                     <span class="slds-text-body_small slds-text-color_weak slds-m-left_xx-small">
-                                        (<lightning-relative-date-time value={currentOffer.LastContractorActionTime__c}></lightning-relative-date-time>)
+                                        (<lightning-formatted-date-time value={currentOffer.LastContractorActionTime__c}
+                                            month="short" day="2-digit" hour="2-digit" minute="2-digit">
+                                        </lightning-formatted-date-time>)
                                     </span>
                                 </template>
                             </dd>
@@ -111,14 +113,28 @@
                     <template for:each={currentOffer.OfferResponses__r} for:item="resp">
                         <div key={resp.Id} class="slds-box slds-box_x-small slds-m-bottom_xx-small">
                             <lightning-badge label={resp.ResponseType__c} class="slds-m-right_small"></lightning-badge>
+                            <template lwc:if={resp.CounterProposedStart__c}>
+                                <span class="slds-m-right_small">
+                                    Proposed:
+                                    <lightning-formatted-date-time value={resp.CounterProposedStart__c}
+                                        month="short" day="2-digit" hour="2-digit" minute="2-digit">
+                                    </lightning-formatted-date-time>
+                                    &ndash;
+                                    <lightning-formatted-date-time value={resp.CounterProposedEnd__c}
+                                        hour="2-digit" minute="2-digit">
+                                    </lightning-formatted-date-time>
+                                </span>
+                            </template>
                             <template lwc:if={resp.CounterProposedCrew__c}>
-                                Crew: {resp.CounterProposedCrew__c} |
+                                Crew: {resp.CounterProposedCrew__c}
                             </template>
                             <template lwc:if={resp.DeclineReason__c}>
                                 Reason: {resp.DeclineReason__c}
                             </template>
                             <span class="slds-float_right slds-text-body_small">
-                                <lightning-relative-date-time value={resp.RespondedAt__c}></lightning-relative-date-time>
+                                <lightning-formatted-date-time value={resp.RespondedAt__c}
+                                    month="short" day="2-digit" hour="2-digit" minute="2-digit">
+                                </lightning-formatted-date-time>
                             </span>
                         </div>
                     </template>

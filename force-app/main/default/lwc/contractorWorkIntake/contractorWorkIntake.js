@@ -27,6 +27,9 @@ export default class ContractorWorkIntake extends NavigationMixin(LightningEleme
     errorMessage = '';
     successMessage = '';
 
+    // Sort
+    sortField = 'RespondBy__c';
+
     // Decline modal
     showDeclineModal = false;
     declineReason = '';
@@ -95,7 +98,19 @@ export default class ContractorWorkIntake extends NavigationMixin(LightningEleme
     get filteredOffers() {
         const statuses = FILTER_MAP[this.activeFilter];
         const nonCancelled = this.offers.filter(o => o.Status__c !== 'Cancelled');
-        const list = statuses ? nonCancelled.filter(o => statuses.includes(o.Status__c)) : nonCancelled;
+        const filtered = statuses ? nonCancelled.filter(o => statuses.includes(o.Status__c)) : nonCancelled;
+
+        const sortVal = this.sortField;
+        const desc = sortVal.endsWith('_desc');
+        const field = desc ? sortVal.replace('_desc', '') : sortVal;
+        const list = [...filtered].sort((a, b) => {
+            const valA = a[field] || '';
+            const valB = b[field] || '';
+            if (valA < valB) return desc ? 1 : -1;
+            if (valA > valB) return desc ? -1 : 1;
+            return 0;
+        });
+
         const ACCEPTED_STATUSES = ['Accepted', 'ScheduledInFSL', 'InExecution'];
         return list.map(o => {
             const woId = o.ServiceAppointment__r?.ParentRecordId;
@@ -158,6 +173,20 @@ export default class ContractorWorkIntake extends NavigationMixin(LightningEleme
                 actionName: 'view'
             }
         });
+    }
+
+    get sortOptions() {
+        return [
+            { label: 'Deadline (soonest)', value: 'RespondBy__c' },
+            { label: 'Deadline (latest)', value: 'RespondBy__c_desc' },
+            { label: 'Date Offered (newest)', value: 'OfferedAt__c_desc' },
+            { label: 'Date Offered (oldest)', value: 'OfferedAt__c' },
+            { label: 'Status', value: 'Status__c' }
+        ];
+    }
+
+    handleSortChange(event) {
+        this.sortField = event.detail.value;
     }
 
     handleDismissMessage() {
