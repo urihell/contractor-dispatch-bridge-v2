@@ -34,7 +34,7 @@ public without sharing class ContractorPortalQueryHelper {
                    ReadinessScore__c, RiskLevel__c, OfferSLABreached__c
             FROM ContractorWorkOffer__c
             WHERE ContractorAccount__c = :contractorAccountId
-            AND Status__c NOT IN ('Completed', 'CannotComplete', 'Expired')
+            AND Status__c NOT IN ('Completed', 'CannotComplete')
             ORDER BY RespondBy__c ASC
         ];
     }

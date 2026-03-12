@@ -1,4 +1,5 @@
 import { LightningElement, api } from 'lwc';
+import { NavigationMixin } from 'lightning/navigation';
 import resolveCurrentContractor from '@salesforce/apex/ContractorOfferController.resolveCurrentContractor';
 import getOffersForContractor from '@salesforce/apex/ContractorOfferController.getOffersForContractor';
 import getOfferWithJobPack from '@salesforce/apex/ContractorOfferController.getOfferWithJobPack';
@@ -13,7 +14,7 @@ const FILTER_MAP = {
     Attention: ['ExceptionRaised', 'CounterProposed']
 };
 
-export default class ContractorWorkIntake extends LightningElement {
+export default class ContractorWorkIntake extends NavigationMixin(LightningElement) {
     @api contractorAccountId;
     _contractorAccountId;
     _contractorName;
@@ -43,8 +44,30 @@ export default class ContractorWorkIntake extends LightningElement {
     exceptionSeverity = '';
     exceptionSlaImpact = '';
 
+    _pollInterval;
+
     connectedCallback() {
         this._loadContractorAndOffers();
+        this._startPolling();
+    }
+
+    disconnectedCallback() {
+        this._stopPolling();
+    }
+
+    _startPolling() {
+        this._pollInterval = setInterval(() => {
+            if (this._contractorAccountId) {
+                this._refreshOffers();
+            }
+        }, 10000);
+    }
+
+    _stopPolling() {
+        if (this._pollInterval) {
+            clearInterval(this._pollInterval);
+            this._pollInterval = null;
+        }
     }
 
     async _loadContractorAndOffers() {
@@ -80,9 +103,8 @@ export default class ContractorWorkIntake extends LightningElement {
             return {
                 ...o,
                 cardClass: 'slds-box slds-m-bottom_small offer-card' +
-                    (o.Status__c === 'Declined' ? ' offer-declined' : ''),
-                showWorkOrderLink: isAccepted && !!woId,
-                workOrderUrl: woId ? `/detail/${woId}` : null
+                    (o.Status__c === 'Declined' || o.Status__c === 'Expired' ? ' offer-declined' : ''),
+                showWorkOrderLink: isAccepted && !!woId
             };
         });
     }
@@ -125,7 +147,17 @@ export default class ContractorWorkIntake extends LightningElement {
     handleFilterAttention() { this.activeFilter = 'Attention'; }
 
     handleWorkOrderClick(event) {
+        event.preventDefault();
         event.stopPropagation();
+        const woId = event.currentTarget.dataset.woId;
+        this[NavigationMixin.Navigate]({
+            type: 'standard__recordPage',
+            attributes: {
+                recordId: woId,
+                objectApiName: 'WorkOrder',
+                actionName: 'view'
+            }
+        });
     }
 
     handleDismissMessage() {

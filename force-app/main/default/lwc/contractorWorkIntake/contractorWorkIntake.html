@@ -66,7 +66,7 @@
                             </template>
                             <template lwc:if={offer.showWorkOrderLink}>
                                 <p class="slds-m-top_xx-small">
-                                    <a href={offer.workOrderUrl} onclick={handleWorkOrderClick}
+                                    <a href="javascript:void(0)" onclick={handleWorkOrderClick}
                                         data-wo-id={offer.ServiceAppointment__r.ParentRecordId}>
                                         <lightning-icon icon-name="standard:work_order" size="xx-small"
                                             class="slds-m-right_xx-small"></lightning-icon>
