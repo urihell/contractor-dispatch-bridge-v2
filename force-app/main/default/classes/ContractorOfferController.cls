@@ -307,9 +307,9 @@ public with sharing class ContractorOfferController {
     }
 
     @AuraEnabled
-    public static void rejectCounterProposal(Id offerId) {
+    public static void rejectCounterProposal(Id offerId, String reason) {
         try {
-            ContractorWorkOfferService.rejectCounter(offerId);
+            ContractorWorkOfferService.rejectCounter(offerId, reason);
         } catch (ContractorDispatchException e) {
             throw new AuraHandledException(e.getMessage());
         }

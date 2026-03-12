@@ -23,7 +23,7 @@ private class ContractorWorkOfferServiceTest {
 
         Test.startTest();
         ContractorWorkOffer__c offer = ContractorWorkOfferService.createOffer(
-            saId, accId, DateTime.now().addHours(4)
+            saId, accId, null, DateTime.now().addHours(4)
         );
         Test.stopTest();
 
@@ -165,7 +165,7 @@ private class ContractorWorkOfferServiceTest {
         ContractorWorkOffer__c offer = ContractorDispatchTestDataFactory.createOffer(saId, accId, 'CounterProposed');
 
         Test.startTest();
-        ContractorWorkOfferService.rejectCounter(offer.Id);
+        ContractorWorkOfferService.rejectCounter(offer.Id, 'Schedule conflict');
         Test.stopTest();
 
         ContractorWorkOffer__c result = [
@@ -198,8 +198,17 @@ private class ContractorWorkOfferServiceTest {
         Account newAcc = new Account(Name = 'New Contractor Co');
         insert newAcc;
 
+        ServiceResource sr = new ServiceResource(
+            Name = 'New Tech',
+            RelatedRecordId = UserInfo.getUserId(),
+            AccountId = newAcc.Id,
+            IsActive = true,
+            ResourceType = 'T'
+        );
+        insert sr;
+
         Test.startTest();
-        ContractorWorkOffer__c newOffer = ContractorWorkOfferService.rerouteOffer(offer.Id, newAcc.Id);
+        ContractorWorkOffer__c newOffer = ContractorWorkOfferService.rerouteOffer(offer.Id, sr.Id);
         Test.stopTest();
 
         System.assertNotEquals(null, newOffer.Id);

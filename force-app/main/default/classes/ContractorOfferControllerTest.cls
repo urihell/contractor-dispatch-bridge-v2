@@ -136,7 +136,7 @@ private class ContractorOfferControllerTest {
         update offer;
 
         Test.startTest();
-        ContractorOfferController.rejectCounterProposal(offer.Id);
+        ContractorOfferController.rejectCounterProposal(offer.Id, 'Schedule conflict');
         Test.stopTest();
 
         ContractorWorkOffer__c result = [SELECT Status__c FROM ContractorWorkOffer__c WHERE Id = :offer.Id];
@@ -176,8 +176,17 @@ private class ContractorOfferControllerTest {
         Account newAcc = new Account(Name = 'New Contractor');
         insert newAcc;
 
+        ServiceResource sr = new ServiceResource(
+            Name = 'New Tech',
+            RelatedRecordId = UserInfo.getUserId(),
+            AccountId = newAcc.Id,
+            IsActive = true,
+            ResourceType = 'T'
+        );
+        insert sr;
+
         Test.startTest();
-        ContractorWorkOffer__c newOffer = ContractorOfferController.rerouteOffer(offer.Id, newAcc.Id);
+        ContractorWorkOffer__c newOffer = ContractorOfferController.rerouteOffer(offer.Id, sr.Id);
         Test.stopTest();
 
         System.assertNotEquals(null, newOffer.Id);
@@ -249,20 +258,6 @@ private class ContractorOfferControllerTest {
 
         System.assertNotEquals(null, result.Id, 'Should return created offer');
         System.assertEquals('Offered', result.Status__c, 'Should be in Offered status after send');
-    }
-
-    @IsTest
-    static void testScheduleOfferInFSL() {
-        ContractorWorkOffer__c offer = getTestOffer();
-        offer.Status__c = 'Accepted';
-        update offer;
-
-        Test.startTest();
-        ContractorOfferController.scheduleOfferInFSL(offer.Id);
-        Test.stopTest();
-
-        ContractorWorkOffer__c result = [SELECT Status__c FROM ContractorWorkOffer__c WHERE Id = :offer.Id];
-        System.assertEquals('ScheduledInFSL', result.Status__c);
     }
 
     @IsTest

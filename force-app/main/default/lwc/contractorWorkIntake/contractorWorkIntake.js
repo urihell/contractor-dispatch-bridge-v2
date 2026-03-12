@@ -136,6 +136,20 @@ export default class ContractorWorkIntake extends NavigationMixin(LightningEleme
         return this.jobPack?.attachments?.length > 0;
     }
 
+    get counterRejectionNotice() {
+        const responses = this.selectedOffer?.OfferResponses__r;
+        if (!responses || responses.length === 0) return null;
+        const latest = responses[0];
+        if (latest.ResponseType__c === 'CounterRejected') {
+            return latest.DeclineReasonDetail__c || 'Your counter-proposal was not accepted.';
+        }
+        return null;
+    }
+
+    get hasCounterRejection() {
+        return !!this.counterRejectionNotice;
+    }
+
     get cardTitle() {
         return this._contractorName ? `Work Offers - ${this._contractorName}` : 'My Work Offers';
     }

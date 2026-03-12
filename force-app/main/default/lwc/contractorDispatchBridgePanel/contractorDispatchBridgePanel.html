@@ -369,4 +369,35 @@
         </section>
         <div class="slds-backdrop slds-backdrop_open"></div>
     </template>
+
+    <!-- Reject Counter Modal -->
+    <template lwc:if={showRejectCounterModal}>
+        <section class="slds-modal slds-fade-in-open" role="dialog" aria-modal="true" aria-label="Reject Counter-Proposal">
+            <div class="slds-modal__container">
+                <header class="slds-modal__header">
+                    <button class="slds-button slds-button_icon slds-modal__close slds-button_icon-inverse"
+                        onclick={handleCancelRejectCounter}>
+                        <lightning-icon icon-name="utility:close" size="small" variant="inverse"></lightning-icon>
+                    </button>
+                    <h2 class="slds-text-heading_medium">Reject Counter-Proposal</h2>
+                </header>
+                <div class="slds-modal__content slds-p-around_medium">
+                    <p class="slds-m-bottom_medium">
+                        The contractor will be notified that their counter-proposal was rejected and the offer will be re-issued.
+                    </p>
+                    <lightning-textarea label="Reason for Rejection" value={rejectCounterReason}
+                        onchange={handleRejectCounterReasonChange}
+                        required
+                        placeholder="Explain why the proposed times cannot be accommodated..."></lightning-textarea>
+                </div>
+                <footer class="slds-modal__footer">
+                    <lightning-button label="Cancel" onclick={handleCancelRejectCounter}
+                        class="slds-m-right_small"></lightning-button>
+                    <lightning-button label="Reject Counter" variant="destructive"
+                        onclick={handleSubmitRejectCounter}></lightning-button>
+                </footer>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open"></div>
+    </template>
 </template>

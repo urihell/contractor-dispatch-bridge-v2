@@ -56,6 +56,10 @@ export default class ContractorDispatchBridgePanel extends LightningElement {
     exceptionSeverity = 'Medium';
     exceptionSLAImpact = '';
 
+    // Reject counter modal
+    showRejectCounterModal = false;
+    rejectCounterReason = '';
+
     connectedCallback() {
         this._detectContextAndLoad();
         this._subscribeToOfferUpdates();
@@ -381,10 +385,28 @@ export default class ContractorDispatchBridgePanel extends LightningElement {
         }
     }
 
-    async handleRejectCounter() {
+    handleRejectCounter() {
+        this.showRejectCounterModal = true;
+        this.rejectCounterReason = '';
+    }
+
+    handleCancelRejectCounter() {
+        this.showRejectCounterModal = false;
+    }
+
+    handleRejectCounterReasonChange(event) {
+        this.rejectCounterReason = event.detail.value;
+    }
+
+    async handleSubmitRejectCounter() {
+        if (!this.rejectCounterReason) {
+            this._showToast('Error', 'Please provide a reason for rejecting the counter-proposal.', 'error');
+            return;
+        }
         try {
             this.isLoading = true;
-            await rejectCounterProposal({ offerId: this.currentOffer.Id });
+            this.showRejectCounterModal = false;
+            await rejectCounterProposal({ offerId: this.currentOffer.Id, reason: this.rejectCounterReason });
             this._showToast('Success', 'Counter-proposal rejected. Offer re-issued.', 'success');
             await this._refresh();
         } catch (error) {

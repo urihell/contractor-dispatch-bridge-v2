@@ -170,13 +170,24 @@ public without sharing class ContractorWorkOfferService {
         update offer;
     }
 
-    public static void rejectCounter(Id offerId) {
+    public static void rejectCounter(Id offerId, String reason) {
         ContractorWorkOffer__c offer = getOffer(offerId);
         validateTransition(offer.Status__c, 'Declined');
+
+        ContractorOfferResponse__c response = new ContractorOfferResponse__c(
+            ContractorWorkOffer__c = offerId,
+            ResponseType__c = 'CounterRejected',
+            RespondedAt__c = DateTime.now(),
+            DeclineReason__c = 'CounterRejected',
+            DeclineReasonDetail__c = reason
+        );
+        insert response;
 
         offer.Status__c = 'Offered';
         offer.OfferVersion__c = offer.OfferVersion__c + 1;
         offer.OfferedAt__c = DateTime.now();
+        offer.LastContractorAction__c = 'Counter Rejected';
+        offer.LastContractorActionTime__c = DateTime.now();
         update offer;
     }
 

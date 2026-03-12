@@ -3,7 +3,7 @@
     <fullName>ResponseType__c</fullName>
     <description>The type of response submitted by the contractor.</description>
     <externalId>false</externalId>
-    <inlineHelpText>Select the type of response: Accept, Decline, Counter, or Clarification request.</inlineHelpText>
+    <inlineHelpText>Select the type of response: Accept, Decline, Counter, Clarification, or Counter Rejected (dispatcher rejection of a counter-proposal).</inlineHelpText>
     <label>Response Type</label>
     <required>true</required>
     <trackHistory>true</trackHistory>
@@ -17,6 +17,7 @@
             <value><fullName>Decline</fullName><default>false</default><label>Decline</label></value>
             <value><fullName>Counter</fullName><default>false</default><label>Counter</label></value>
             <value><fullName>Clarification</fullName><default>false</default><label>Clarification</label></value>
+            <value><fullName>CounterRejected</fullName><default>false</default><label>Counter Rejected</label></value>
         </valueSetDefinition>
     </valueSet>
 </CustomField>

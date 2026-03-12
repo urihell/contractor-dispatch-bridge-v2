@@ -104,6 +104,18 @@
                         <h2 class="slds-modal__title">{selectedOffer.Name} - Job Pack</h2>
                     </div>
                     <div class="slds-modal__content slds-p-around_medium">
+                        <!-- Counter-Proposal Rejection Notice -->
+                        <template lwc:if={hasCounterRejection}>
+                            <div class="slds-notify slds-notify_alert slds-alert_warning slds-m-bottom_medium" role="alert">
+                                <lightning-icon icon-name="utility:warning" size="x-small" class="slds-m-right_x-small"></lightning-icon>
+                                <span>
+                                    <strong>Your counter-proposal was rejected.</strong>
+                                    {counterRejectionNotice}
+                                    Please review the original schedule and accept, decline, or submit a new counter-proposal.
+                                </span>
+                            </div>
+                        </template>
+
                         <!-- Service Appointment Info -->
                         <template lwc:if={jobPack.serviceAppointment}>
                             <h3 class="slds-text-heading_small slds-m-bottom_small">Appointment Details</h3>
