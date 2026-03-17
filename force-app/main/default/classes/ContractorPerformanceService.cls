@@ -9,10 +9,7 @@ public with sharing class ContractorPerformanceService {
         DateTime periodEndDT = DateTime.newInstance(periodEnd.year(), periodEnd.month(), periodEnd.day(), 23, 59, 59);
 
         List<ContractorWorkOffer__c> offers = [
-            SELECT Id, Status__c, OfferedAt__c,
-                (SELECT RespondedAt__c FROM OfferResponses__r
-                 WHERE RespondedAt__c != NULL
-                 ORDER BY RespondedAt__c ASC LIMIT 1)
+            SELECT Id, Status__c, OfferedAt__c, RespondedAt__c
             FROM ContractorWorkOffer__c
             WHERE ContractorAccount__c = :contractorAccountId
             AND OfferedAt__c >= :periodStartDT
@@ -30,22 +27,14 @@ public with sharing class ContractorPerformanceService {
                 acceptedCount++;
             }
 
-            if (!offer.OfferResponses__r.isEmpty() && offer.OfferedAt__c != null) {
-                DateTime respondedAt = offer.OfferResponses__r[0].RespondedAt__c;
-                Decimal minutes = (respondedAt.getTime() - offer.OfferedAt__c.getTime()) / 60000.0;
+            if (offer.RespondedAt__c != null && offer.OfferedAt__c != null) {
+                Decimal minutes = (offer.RespondedAt__c.getTime() - offer.OfferedAt__c.getTime()) / 60000.0;
                 responseTimes.add(minutes);
             }
         }
 
         Decimal acceptanceRate = totalOffers > 0 ? (Decimal) acceptedCount / totalOffers * 100 : 0;
         Decimal medianResponseTime = calculateMedian(responseTimes);
-
-        Set<Id> offerSAIds = new Set<Id>();
-        for (ContractorWorkOffer__c o : offers) {
-            if (o.Id != null) {
-                offerSAIds.add(o.Id);
-            }
-        }
 
         List<ServiceAppointment> relatedSAs = [
             SELECT Id, Status FROM ServiceAppointment

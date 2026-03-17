@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>DeclineReason__c</fullName>
-    <description>Structured reason for declining the work offer.</description>
+    <description>Reason the contractor declined the work offer.</description>
     <externalId>false</externalId>
-    <inlineHelpText>Select the primary reason for declining this work offer.</inlineHelpText>
     <label>Decline Reason</label>
     <required>false</required>
-    <trackHistory>true</trackHistory>
+    <trackHistory>false</trackHistory>
     <trackTrending>false</trackTrending>
     <type>Picklist</type>
     <valueSet>
@@ -14,10 +13,11 @@
         <valueSetDefinition>
             <sorted>false</sorted>
             <value><fullName>NoCapacity</fullName><default>false</default><label>No Capacity</label></value>
-            <value><fullName>MissingCertification</fullName><default>false</default><label>Missing Certification</label></value>
             <value><fullName>TooFar</fullName><default>false</default><label>Too Far</label></value>
-            <value><fullName>PartsUnavailable</fullName><default>false</default><label>Parts Unavailable</label></value>
+            <value><fullName>ScheduleConflict</fullName><default>false</default><label>Schedule Conflict</label></value>
+            <value><fullName>MissingSkills</fullName><default>false</default><label>Missing Skills</label></value>
             <value><fullName>Other</fullName><default>false</default><label>Other</label></value>
+            <value><fullName>CounterRejected</fullName><default>false</default><label>Counter Rejected</label></value>
         </valueSetDefinition>
     </valueSet>
 </CustomField>

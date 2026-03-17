@@ -217,4 +217,5 @@ public with sharing class ContractorReadinessService {
         if (score >= 40) return 'High';
         return 'Critical';
     }
+
 }

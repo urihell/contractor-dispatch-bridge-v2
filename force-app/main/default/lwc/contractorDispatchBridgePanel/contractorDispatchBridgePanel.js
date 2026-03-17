@@ -39,7 +39,7 @@ export default class ContractorDispatchBridgePanel extends LightningElement {
 
     // Platform Event subscription
     _subscription = null;
-    _OFFER_UPDATE_CHANNEL = '/event/ContractorOfferUpdate__e';
+    _OFFER_UPDATE_CHANNEL = '/data/ContractorWorkOffer__cChangeEvent';
 
     // Modal state
     showCreateOfferModal = false;
@@ -258,8 +258,8 @@ export default class ContractorDispatchBridgePanel extends LightningElement {
         return checks && checks.length > 0 ? checks[0] : null;
     }
 
-    get hasResponses() {
-        return this.currentOffer?.OfferResponses__r?.length > 0;
+    get hasCounterProposal() {
+        return this.currentOffer?.CounterProposedStart__c != null;
     }
 
     get activeExceptions() {
@@ -360,12 +360,12 @@ export default class ContractorDispatchBridgePanel extends LightningElement {
     }
 
     _handleOfferUpdateEvent(message) {
-        const eventData = message.data?.payload;
-        if (!eventData) return;
+        const changeEvent = message.data?.payload;
+        if (!changeEvent) return;
 
-        const eventSAId = eventData.ServiceAppointmentId__c;
-        // Only refresh if the event is for an SA we're currently viewing
-        if (eventSAId && eventSAId === this._resolvedServiceAppointmentId) {
+        const changedFields = changeEvent.ChangeEventHeader?.changedFields || [];
+        // Only refresh if Status changed (the key field we care about)
+        if (changedFields.includes('Status__c') || changedFields.includes('LastContractorAction__c')) {
             this._refresh();
         }
     }

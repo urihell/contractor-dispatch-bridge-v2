@@ -52,15 +52,6 @@
         <allowEdit>true</allowEdit>
         <allowRead>true</allowRead>
         <modifyAllRecords>false</modifyAllRecords>
-        <object>ContractorOfferResponse__c</object>
-        <viewAllRecords>true</viewAllRecords>
-    </objectPermissions>
-    <objectPermissions>
-        <allowCreate>true</allowCreate>
-        <allowDelete>true</allowDelete>
-        <allowEdit>true</allowEdit>
-        <allowRead>true</allowRead>
-        <modifyAllRecords>false</modifyAllRecords>
         <object>ContractorReadinessCheck__c</object>
         <viewAllRecords>true</viewAllRecords>
     </objectPermissions>
@@ -145,35 +136,35 @@
         <readable>true</readable>
     </fieldPermissions>
 
-    <!-- ContractorOfferResponse__c fields -->
+    <!-- Flattened offer response fields -->
     <fieldPermissions>
         <editable>true</editable>
-        <field>ContractorOfferResponse__c.CounterProposedCrew__c</field>
+        <field>ContractorWorkOffer__c.DeclineReason__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
-        <field>ContractorOfferResponse__c.CounterProposedEnd__c</field>
+        <field>ContractorWorkOffer__c.DeclineReasonDetail__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
-        <field>ContractorOfferResponse__c.CounterProposedStart__c</field>
+        <field>ContractorWorkOffer__c.CounterProposedStart__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
-        <field>ContractorOfferResponse__c.DeclineReason__c</field>
+        <field>ContractorWorkOffer__c.CounterProposedEnd__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
-        <field>ContractorOfferResponse__c.DeclineReasonDetail__c</field>
+        <field>ContractorWorkOffer__c.CounterProposedCrew__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
-        <field>ContractorOfferResponse__c.RespondedAt__c</field>
+        <field>ContractorWorkOffer__c.RespondedAt__c</field>
         <readable>true</readable>
     </fieldPermissions>
 
@@ -310,10 +301,6 @@
 
     <tabSettings>
         <tab>ContractorWorkOffer__c</tab>
-        <visibility>Visible</visibility>
-    </tabSettings>
-    <tabSettings>
-        <tab>ContractorOfferResponse__c</tab>
         <visibility>Visible</visibility>
     </tabSettings>
     <tabSettings>

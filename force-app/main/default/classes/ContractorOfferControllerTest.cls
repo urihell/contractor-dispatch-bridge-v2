@@ -68,6 +68,12 @@ private class ContractorOfferControllerTest {
     static void testSubmitAcceptResponse() {
         ContractorWorkOffer__c offer = getTestOffer();
 
+        ServiceAppointment sa = [SELECT Id, EarliestStartTime, DueDate FROM ServiceAppointment WHERE Id = :offer.ServiceAppointment__c];
+        sa.SchedStartTime = sa.EarliestStartTime;
+        sa.SchedEndTime = sa.DueDate;
+        sa.Status = 'Scheduled';
+        update sa;
+
         Test.startTest();
         ContractorOfferController.submitResponse(offer.Id, 'Accept', null, null, null, null, null);
         Test.stopTest();
@@ -109,17 +115,17 @@ private class ContractorOfferControllerTest {
     @IsTest
     static void testApproveCounterProposal() {
         ContractorWorkOffer__c offer = getTestOffer();
-        offer.Status__c = 'CounterProposed';
-        update offer;
 
-        ContractorOfferResponse__c resp = new ContractorOfferResponse__c(
-            ContractorWorkOffer__c = offer.Id,
-            ResponseType__c = 'Counter',
-            RespondedAt__c = DateTime.now(),
-            CounterProposedStart__c = DateTime.now().addDays(2),
-            CounterProposedEnd__c = DateTime.now().addDays(2).addHours(3)
-        );
-        insert resp;
+        ServiceAppointment sa = [SELECT Id, EarliestStartTime, DueDate FROM ServiceAppointment WHERE Id = :offer.ServiceAppointment__c];
+        sa.SchedStartTime = sa.EarliestStartTime;
+        sa.SchedEndTime = sa.DueDate;
+        sa.Status = 'Scheduled';
+        update sa;
+
+        offer.Status__c = 'CounterProposed';
+        offer.CounterProposedStart__c = DateTime.now().addDays(2);
+        offer.CounterProposedEnd__c = DateTime.now().addDays(2).addHours(3);
+        update offer;
 
         Test.startTest();
         ContractorOfferController.approveCounterProposal(offer.Id);
@@ -185,6 +191,14 @@ private class ContractorOfferControllerTest {
         );
         insert sr;
 
+        OperatingHours oh = ContractorDispatchTestDataFactory.createOperatingHours();
+        ServiceTerritory st = ContractorDispatchTestDataFactory.createServiceTerritory(oh.Id);
+        insert new ServiceTerritoryMember(
+            ServiceTerritoryId = st.Id,
+            ServiceResourceId = sr.Id,
+            EffectiveStartDate = DateTime.now().addDays(-1)
+        );
+
         Test.startTest();
         ContractorWorkOffer__c newOffer = ContractorOfferController.rerouteOffer(offer.Id, sr.Id);
         Test.stopTest();
@@ -249,10 +263,26 @@ private class ContractorOfferControllerTest {
         Id saId = [SELECT Id FROM ServiceAppointment LIMIT 1].Id;
         Account newAcc = new Account(Name = 'New Contractor for Offer');
         insert newAcc;
+        ServiceResource sr = new ServiceResource(
+            Name = 'Offer Tech',
+            RelatedRecordId = UserInfo.getUserId(),
+            AccountId = newAcc.Id,
+            IsActive = true,
+            ResourceType = 'T'
+        );
+        insert sr;
+
+        OperatingHours oh = ContractorDispatchTestDataFactory.createOperatingHours();
+        ServiceTerritory st = ContractorDispatchTestDataFactory.createServiceTerritory(oh.Id);
+        insert new ServiceTerritoryMember(
+            ServiceTerritoryId = st.Id,
+            ServiceResourceId = sr.Id,
+            EffectiveStartDate = DateTime.now().addDays(-1)
+        );
 
         Test.startTest();
         ContractorWorkOffer__c result = ContractorOfferController.createAndSendOffer(
-            saId, newAcc.Id, DateTime.now().addHours(24)
+            saId, sr.Id, DateTime.now().addHours(24)
         );
         Test.stopTest();
 

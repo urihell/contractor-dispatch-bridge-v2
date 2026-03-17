@@ -59,13 +59,6 @@ public without sharing class ContractorWorkOfferService {
         ContractorWorkOffer__c offer = getOffer(offerId);
         validateTransition(offer.Status__c, 'Accepted');
 
-        ContractorOfferResponse__c response = new ContractorOfferResponse__c(
-            ContractorWorkOffer__c = offerId,
-            ResponseType__c = 'Accept',
-            RespondedAt__c = DateTime.now()
-        );
-        insert response;
-
         // Update SA status to Dispatched
         if (offer.ServiceAppointment__c != null) {
             ServiceAppointment sa = [
@@ -77,6 +70,7 @@ public without sharing class ContractorWorkOfferService {
         }
 
         offer.Status__c = 'Accepted';
+        offer.RespondedAt__c = DateTime.now();
         if (proposedResourceId != null) {
             offer.ProposedServiceResource__c = proposedResourceId;
         }
@@ -89,20 +83,14 @@ public without sharing class ContractorWorkOfferService {
         ContractorWorkOffer__c offer = getOffer(offerId);
         validateTransition(offer.Status__c, 'Declined');
 
-        ContractorOfferResponse__c response = new ContractorOfferResponse__c(
-            ContractorWorkOffer__c = offerId,
-            ResponseType__c = 'Decline',
-            RespondedAt__c = DateTime.now(),
-            DeclineReason__c = reason,
-            DeclineReasonDetail__c = detail
-        );
-        insert response;
-
         if (offer.ServiceAppointment__c != null) {
             handleDeclinedSA(offer.ServiceAppointment__c, offer.ProposedServiceResource__c);
         }
 
         offer.Status__c = 'Declined';
+        offer.RespondedAt__c = DateTime.now();
+        offer.DeclineReason__c = reason;
+        offer.DeclineReasonDetail__c = detail;
         offer.LastContractorAction__c = 'Declined - ' + reason;
         offer.LastContractorActionTime__c = DateTime.now();
         update offer;
@@ -117,17 +105,11 @@ public without sharing class ContractorWorkOfferService {
         ContractorWorkOffer__c offer = getOffer(offerId);
         validateTransition(offer.Status__c, 'CounterProposed');
 
-        ContractorOfferResponse__c response = new ContractorOfferResponse__c(
-            ContractorWorkOffer__c = offerId,
-            ResponseType__c = 'Counter',
-            RespondedAt__c = DateTime.now(),
-            CounterProposedStart__c = proposedStart,
-            CounterProposedEnd__c = proposedEnd,
-            CounterProposedCrew__c = crewInfo
-        );
-        insert response;
-
         offer.Status__c = 'CounterProposed';
+        offer.RespondedAt__c = DateTime.now();
+        offer.CounterProposedStart__c = proposedStart;
+        offer.CounterProposedEnd__c = proposedEnd;
+        offer.CounterProposedCrew__c = crewInfo;
         offer.LastContractorAction__c = 'Counter Proposed';
         offer.LastContractorActionTime__c = DateTime.now();
         update offer;
@@ -137,19 +119,10 @@ public without sharing class ContractorWorkOfferService {
         ContractorWorkOffer__c offer = getOffer(offerId);
         validateTransition(offer.Status__c, 'Accepted');
 
-        List<ContractorOfferResponse__c> responses = [
-            SELECT CounterProposedStart__c, CounterProposedEnd__c, CounterProposedCrew__c
-            FROM ContractorOfferResponse__c
-            WHERE ContractorWorkOffer__c = :offerId
-            AND ResponseType__c = 'Counter'
-            ORDER BY RespondedAt__c DESC
-            LIMIT 1
-        ];
-
         offer.Status__c = 'Accepted';
-        if (!responses.isEmpty()) {
-            offer.ProposedStartTime__c = responses[0].CounterProposedStart__c;
-            offer.ProposedEndTime__c = responses[0].CounterProposedEnd__c;
+        if (offer.CounterProposedStart__c != null) {
+            offer.ProposedStartTime__c = offer.CounterProposedStart__c;
+            offer.ProposedEndTime__c = offer.CounterProposedEnd__c;
         }
 
         // Update SA status to Dispatched
@@ -159,10 +132,9 @@ public without sharing class ContractorWorkOfferService {
                 WHERE Id = :offer.ServiceAppointment__c LIMIT 1
             ];
             sa.Status = 'Dispatched';
-            // Update schedule times if counter-proposed
-            if (!responses.isEmpty()) {
-                sa.SchedStartTime = responses[0].CounterProposedStart__c;
-                sa.SchedEndTime = responses[0].CounterProposedEnd__c;
+            if (offer.CounterProposedStart__c != null) {
+                sa.SchedStartTime = offer.CounterProposedStart__c;
+                sa.SchedEndTime = offer.CounterProposedEnd__c;
             }
             update sa;
         }
@@ -174,18 +146,15 @@ public without sharing class ContractorWorkOfferService {
         ContractorWorkOffer__c offer = getOffer(offerId);
         validateTransition(offer.Status__c, 'Declined');
 
-        ContractorOfferResponse__c response = new ContractorOfferResponse__c(
-            ContractorWorkOffer__c = offerId,
-            ResponseType__c = 'CounterRejected',
-            RespondedAt__c = DateTime.now(),
-            DeclineReason__c = 'CounterRejected',
-            DeclineReasonDetail__c = reason
-        );
-        insert response;
-
         offer.Status__c = 'Offered';
         offer.OfferVersion__c = offer.OfferVersion__c + 1;
         offer.OfferedAt__c = DateTime.now();
+        offer.DeclineReason__c = 'CounterRejected';
+        offer.DeclineReasonDetail__c = reason;
+        offer.CounterProposedStart__c = null;
+        offer.CounterProposedEnd__c = null;
+        offer.CounterProposedCrew__c = null;
+        offer.RespondedAt__c = null;
         offer.LastContractorAction__c = 'Counter Rejected';
         offer.LastContractorActionTime__c = DateTime.now();
         update offer;
@@ -255,13 +224,11 @@ public without sharing class ContractorWorkOfferService {
             WHERE Id = :saId LIMIT 1
         ];
 
-        // Set schedule times — use proposed times if available, otherwise use earliest/due
         sa.SchedStartTime = proposedStart != null ? proposedStart : sa.EarliestStartTime;
         sa.SchedEndTime = proposedEnd != null ? proposedEnd : sa.DueDate;
         sa.Status = 'Scheduled';
         update sa;
 
-        // Create AssignedResource if not already assigned
         List<AssignedResource> existing = [
             SELECT Id FROM AssignedResource
             WHERE ServiceAppointmentId = :saId
@@ -284,7 +251,6 @@ public without sharing class ContractorWorkOfferService {
             WHERE Id = :originalSaId LIMIT 1
         ];
 
-        // Clone the SA for re-dispatch
         ServiceAppointment clonedSa = new ServiceAppointment(
             ParentRecordId = originalSa.ParentRecordId,
             EarliestStartTime = originalSa.EarliestStartTime,
@@ -300,11 +266,9 @@ public without sharing class ContractorWorkOfferService {
         );
         insert clonedSa;
 
-        // Cancel the original SA
         originalSa.Status = 'Canceled';
         update originalSa;
 
-        // Add ResourcePreference exclusion on the parent Work Order
         if (originalSa.ParentRecordId != null && declinedResourceId != null) {
             List<ResourcePreference> existingPrefs = [
                 SELECT Id FROM ResourcePreference
@@ -327,7 +291,10 @@ public without sharing class ContractorWorkOfferService {
             SELECT Id, Status__c, ServiceAppointment__c, ContractorAccount__c,
                    OfferedAt__c, RespondBy__c, OfferVersion__c, ProposedStartTime__c,
                    ProposedEndTime__c, ProposedServiceResource__c, ReadinessScore__c,
-                   RiskLevel__c, LastContractorAction__c, LastContractorActionTime__c
+                   RiskLevel__c, LastContractorAction__c, LastContractorActionTime__c,
+                   DeclineReason__c, DeclineReasonDetail__c,
+                   CounterProposedStart__c, CounterProposedEnd__c, CounterProposedCrew__c,
+                   RespondedAt__c
             FROM ContractorWorkOffer__c
             WHERE Id = :offerId
             LIMIT 1

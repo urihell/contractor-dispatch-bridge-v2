@@ -71,20 +71,25 @@ private class ContractorWorkOfferServiceTest {
     static void testAcceptOffer() {
         Id saId = getServiceAppointmentId();
         Id accId = getAccountId();
+
+        // SA must be in Scheduled status for FSL to allow transition to Dispatched
+        ServiceAppointment sa = [SELECT Id, EarliestStartTime, DueDate FROM ServiceAppointment WHERE Id = :saId];
+        sa.SchedStartTime = sa.EarliestStartTime;
+        sa.SchedEndTime = sa.DueDate;
+        sa.Status = 'Scheduled';
+        update sa;
+
         ContractorWorkOffer__c offer = ContractorDispatchTestDataFactory.createOffer(saId, accId, 'Viewed');
 
         Test.startTest();
         ContractorWorkOfferService.acceptOffer(offer.Id, null);
         Test.stopTest();
 
-        ContractorWorkOffer__c result = [SELECT Status__c FROM ContractorWorkOffer__c WHERE Id = :offer.Id];
-        System.assertEquals('Accepted', result.Status__c);
-
-        List<ContractorOfferResponse__c> responses = [
-            SELECT ResponseType__c FROM ContractorOfferResponse__c WHERE ContractorWorkOffer__c = :offer.Id
+        ContractorWorkOffer__c result = [
+            SELECT Status__c, RespondedAt__c FROM ContractorWorkOffer__c WHERE Id = :offer.Id
         ];
-        System.assertEquals(1, responses.size());
-        System.assertEquals('Accept', responses[0].ResponseType__c);
+        System.assertEquals('Accepted', result.Status__c);
+        System.assertNotEquals(null, result.RespondedAt__c);
     }
 
     @IsTest
@@ -97,15 +102,14 @@ private class ContractorWorkOfferServiceTest {
         ContractorWorkOfferService.declineOffer(offer.Id, 'NoCapacity', 'Fully booked this week');
         Test.stopTest();
 
-        ContractorWorkOffer__c result = [SELECT Status__c FROM ContractorWorkOffer__c WHERE Id = :offer.Id];
-        System.assertEquals('Declined', result.Status__c);
-
-        ContractorOfferResponse__c resp = [
-            SELECT DeclineReason__c, DeclineReasonDetail__c FROM ContractorOfferResponse__c
-            WHERE ContractorWorkOffer__c = :offer.Id
+        ContractorWorkOffer__c result = [
+            SELECT Status__c, DeclineReason__c, DeclineReasonDetail__c, RespondedAt__c
+            FROM ContractorWorkOffer__c WHERE Id = :offer.Id
         ];
-        System.assertEquals('NoCapacity', resp.DeclineReason__c);
-        System.assertEquals('Fully booked this week', resp.DeclineReasonDetail__c);
+        System.assertEquals('Declined', result.Status__c);
+        System.assertEquals('NoCapacity', result.DeclineReason__c);
+        System.assertEquals('Fully booked this week', result.DeclineReasonDetail__c);
+        System.assertNotEquals(null, result.RespondedAt__c);
     }
 
     @IsTest
@@ -121,32 +125,33 @@ private class ContractorWorkOfferServiceTest {
         ContractorWorkOfferService.counterPropose(offer.Id, counterStart, counterEnd, 'Crew B');
         Test.stopTest();
 
-        ContractorWorkOffer__c result = [SELECT Status__c FROM ContractorWorkOffer__c WHERE Id = :offer.Id];
-        System.assertEquals('CounterProposed', result.Status__c);
-
-        ContractorOfferResponse__c resp = [
-            SELECT CounterProposedCrew__c FROM ContractorOfferResponse__c
-            WHERE ContractorWorkOffer__c = :offer.Id
+        ContractorWorkOffer__c result = [
+            SELECT Status__c, CounterProposedStart__c, CounterProposedEnd__c, CounterProposedCrew__c
+            FROM ContractorWorkOffer__c WHERE Id = :offer.Id
         ];
-        System.assertEquals('Crew B', resp.CounterProposedCrew__c);
+        System.assertEquals('CounterProposed', result.Status__c);
+        System.assertEquals('Crew B', result.CounterProposedCrew__c);
+        System.assertNotEquals(null, result.CounterProposedStart__c);
     }
 
     @IsTest
     static void testApproveCounter() {
         Id saId = getServiceAppointmentId();
         Id accId = getAccountId();
+
+        ServiceAppointment sa = [SELECT Id, EarliestStartTime, DueDate FROM ServiceAppointment WHERE Id = :saId];
+        sa.SchedStartTime = sa.EarliestStartTime;
+        sa.SchedEndTime = sa.DueDate;
+        sa.Status = 'Scheduled';
+        update sa;
+
         ContractorWorkOffer__c offer = ContractorDispatchTestDataFactory.createOffer(saId, accId, 'CounterProposed');
 
         DateTime counterStart = DateTime.now().addDays(2);
         DateTime counterEnd = DateTime.now().addDays(2).addHours(3);
-        ContractorOfferResponse__c resp = new ContractorOfferResponse__c(
-            ContractorWorkOffer__c = offer.Id,
-            ResponseType__c = 'Counter',
-            RespondedAt__c = DateTime.now(),
-            CounterProposedStart__c = counterStart,
-            CounterProposedEnd__c = counterEnd
-        );
-        insert resp;
+        offer.CounterProposedStart__c = counterStart;
+        offer.CounterProposedEnd__c = counterEnd;
+        update offer;
 
         Test.startTest();
         ContractorWorkOfferService.approveCounter(offer.Id);
@@ -169,10 +174,12 @@ private class ContractorWorkOfferServiceTest {
         Test.stopTest();
 
         ContractorWorkOffer__c result = [
-            SELECT Status__c, OfferVersion__c FROM ContractorWorkOffer__c WHERE Id = :offer.Id
+            SELECT Status__c, OfferVersion__c, DeclineReason__c
+            FROM ContractorWorkOffer__c WHERE Id = :offer.Id
         ];
         System.assertEquals('Offered', result.Status__c);
         System.assertEquals(2, result.OfferVersion__c);
+        System.assertEquals('CounterRejected', result.DeclineReason__c);
     }
 
     @IsTest

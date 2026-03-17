@@ -47,16 +47,14 @@ public without sharing class ContractorPortalQueryHelper {
                    ServiceAppointment__c, ServiceAppointment__r.AppointmentNumber,
                    ReadinessScore__c, RiskLevel__c, OfferSLABreached__c,
                    LastContractorAction__c, LastContractorActionTime__c,
+                   DeclineReason__c, DeclineReasonDetail__c,
+                   CounterProposedStart__c, CounterProposedEnd__c, CounterProposedCrew__c,
+                   RespondedAt__c,
                    (SELECT Id, SkillsOk__c, CertificationsOk__c, CapacityOk__c,
                            PartsOk__c, PermitOk__c, AccessOk__c, OverallScore__c,
                            CheckPerformedAt__c, CheckDetails__c
                     FROM ReadinessChecks__r
                     ORDER BY CheckPerformedAt__c DESC LIMIT 1),
-                   (SELECT Id, Name, ResponseType__c, RespondedAt__c,
-                           CounterProposedStart__c, CounterProposedEnd__c,
-                           CounterProposedCrew__c, DeclineReason__c, DeclineReasonDetail__c
-                    FROM OfferResponses__r
-                    ORDER BY RespondedAt__c DESC),
                    (SELECT Id, Name, ExceptionType__c, Severity__c, BlockerStatus__c,
                            SLAImpact__c, CreatedDate
                     FROM Exceptions__r

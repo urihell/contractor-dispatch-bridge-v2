@@ -6,43 +6,34 @@ private class ContractorFSLSchedulingServiceTest {
         Account acc = ContractorDispatchTestDataFactory.createContractorAccount();
         WorkOrder wo = ContractorDispatchTestDataFactory.createWorkOrder();
         ServiceAppointment sa = ContractorDispatchTestDataFactory.createServiceAppointment(wo.Id);
-        ContractorDispatchTestDataFactory.createOffer(sa.Id, acc.Id, 'Accepted');
     }
 
-    private static ContractorWorkOffer__c getTestOffer() {
-        return [
-            SELECT Id, Status__c, ServiceAppointment__c, ProposedServiceResource__c,
-                   ProposedStartTime__c, ProposedEndTime__c
-            FROM ContractorWorkOffer__c LIMIT 1
-        ];
+    private static ServiceAppointment getTestSA() {
+        return [SELECT Id, ServiceTerritoryId FROM ServiceAppointment LIMIT 1];
     }
 
     @IsTest
-    static void testScheduleInFSLWithoutResource() {
-        ContractorWorkOffer__c offer = getTestOffer();
+    static void testGetCandidatesNoTerritory() {
+        ServiceAppointment sa = getTestSA();
 
         Test.startTest();
-        ContractorFSLSchedulingService.scheduleInFSL(offer.Id);
+        List<Map<String, Object>> candidates = ContractorFSLSchedulingService.getCandidates(sa.Id, null);
         Test.stopTest();
 
-        ContractorWorkOffer__c result = [SELECT Status__c FROM ContractorWorkOffer__c WHERE Id = :offer.Id];
-        System.assertEquals('ScheduledInFSL', result.Status__c);
-
-        ServiceAppointment sa = [SELECT Status, SchedStartTime, SchedEndTime FROM ServiceAppointment WHERE Id = :offer.ServiceAppointment__c];
-        System.assertEquals('Scheduled', sa.Status);
-        System.assertNotEquals(null, sa.SchedStartTime);
-        System.assertNotEquals(null, sa.SchedEndTime);
+        System.assertEquals(0, candidates.size(), 'No candidates when SA has no territory');
     }
 
     @IsTest
-    static void testScheduleInFSLWithResource() {
-        ContractorWorkOffer__c offer = getTestOffer();
+    static void testGetCandidatesWithTerritoryNoPolicy() {
+        ServiceAppointment sa = getTestSA();
 
-        ServiceResource sr = ContractorDispatchTestDataFactory.createServiceResource(UserInfo.getUserId());
-
-        // FSL validation requires ServiceResource to be a ServiceTerritoryMember
+        // Set up territory and contractor resource
         OperatingHours oh = ContractorDispatchTestDataFactory.createOperatingHours();
         ServiceTerritory st = ContractorDispatchTestDataFactory.createServiceTerritory(oh.Id);
+        ServiceResource sr = ContractorDispatchTestDataFactory.createServiceResource(UserInfo.getUserId());
+        sr.Is_Contractor__c = true;
+        update sr;
+
         ServiceTerritoryMember stm = new ServiceTerritoryMember(
             ServiceTerritoryId = st.Id,
             ServiceResourceId = sr.Id,
@@ -50,40 +41,21 @@ private class ContractorFSLSchedulingServiceTest {
         );
         insert stm;
 
-        offer.ProposedServiceResource__c = sr.Id;
-        update offer;
+        sa.ServiceTerritoryId = st.Id;
+        update sa;
 
         Test.startTest();
-        ContractorFSLSchedulingService.scheduleInFSL(offer.Id);
+        List<Map<String, Object>> candidates = ContractorFSLSchedulingService.getCandidates(sa.Id, null);
         Test.stopTest();
 
-        List<AssignedResource> ars = [
-            SELECT Id FROM AssignedResource
-            WHERE ServiceAppointmentId = :offer.ServiceAppointment__c
-            AND ServiceResourceId = :sr.Id
-        ];
-        System.assertEquals(1, ars.size(), 'Should create an AssignedResource');
-
-        ContractorWorkOffer__c result = [SELECT Status__c FROM ContractorWorkOffer__c WHERE Id = :offer.Id];
-        System.assertEquals('ScheduledInFSL', result.Status__c);
-    }
-
-    @IsTest
-    static void testScheduleInFSLRejectsNonAccepted() {
-        ContractorWorkOffer__c offer = getTestOffer();
-        offer.Status__c = 'Offered';
-        update offer;
-
-        Boolean exceptionThrown = false;
-        Test.startTest();
-        try {
-            ContractorFSLSchedulingService.scheduleInFSL(offer.Id);
-        } catch (ContractorDispatchException e) {
-            exceptionThrown = true;
-            System.assert(e.getMessage().contains('Accepted'), 'Error should mention Accepted status');
+        // Contractor should appear as ungraded candidate (no FSL policy available in test context)
+        Boolean foundContractor = false;
+        for (Map<String, Object> c : candidates) {
+            if (c.get('serviceResourceId') == sr.Id) {
+                foundContractor = true;
+                System.assertEquals(true, c.get('isContractor'));
+            }
         }
-        Test.stopTest();
-
-        System.assert(exceptionThrown, 'Should throw exception for non-Accepted offer');
+        System.assert(foundContractor, 'Contractor resource should appear in candidates');
     }
 }

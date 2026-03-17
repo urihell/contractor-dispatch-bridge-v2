@@ -1,9 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>CounterProposedCrew__c</fullName>
-    <description>The crew or technician name proposed by the contractor in a counter-proposal.</description>
+    <description>Crew information from the contractor's counter-proposal.</description>
     <externalId>false</externalId>
-    <inlineHelpText>The crew or technician the contractor wants to assign to this job.</inlineHelpText>
     <label>Counter Proposed Crew</label>
     <length>255</length>
     <required>false</required>
