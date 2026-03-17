@@ -6,9 +6,8 @@ public without sharing class ContractorFSLSchedulingService {
      * sorted by best grade descending.
      */
     public static List<Map<String, Object>> getCandidates(Id serviceAppointmentId, Id schedulingPolicyId) {
-        // Look up the SA's territory and parent Work Order
         ServiceAppointment sa = [
-            SELECT ServiceTerritoryId, ParentRecordId
+            SELECT ServiceTerritoryId, ParentRecordId, EarliestStartTime, DueDate
             FROM ServiceAppointment
             WHERE Id = :serviceAppointmentId LIMIT 1
         ];
@@ -79,8 +78,8 @@ public without sharing class ContractorFSLSchedulingService {
                         candidate.put('endTime', bestOption.Interval?.Finish);
                         candidate.put('slotCount', rsd.SchedulingOptions.size());
                     } else {
-                        candidate.put('grade', 0);
-                        candidate.put('slotCount', 0);
+                        // FSL graded this resource but found no available slots — skip
+                        continue;
                     }
 
                     candidates.add(candidate);
@@ -89,10 +88,28 @@ public without sharing class ContractorFSLSchedulingService {
         }
 
         // Add qualified contractors that FSL didn't grade (e.g. community users)
+        // but only if they have no absences overlapping the SA window
+        Set<Id> ungradedIds = new Set<Id>();
         for (Id contractorId : qualifiedContractorIds) {
-            if (gradedIds.contains(contractorId)) {
-                continue;
+            if (!gradedIds.contains(contractorId)) {
+                ungradedIds.add(contractorId);
             }
+        }
+
+        if (!ungradedIds.isEmpty() && sa.EarliestStartTime != null && sa.DueDate != null) {
+            Set<Id> unavailableIds = new Set<Id>();
+            for (ResourceAbsence ra : [
+                SELECT ResourceId FROM ResourceAbsence
+                WHERE ResourceId IN :ungradedIds
+                AND Start <= :sa.DueDate
+                AND End >= :sa.EarliestStartTime
+            ]) {
+                unavailableIds.add(ra.ResourceId);
+            }
+            ungradedIds.removeAll(unavailableIds);
+        }
+
+        for (Id contractorId : ungradedIds) {
             ServiceResource sr = contractorMap.get(contractorId);
             Map<String, Object> candidate = new Map<String, Object>();
             candidate.put('serviceResourceId', sr.Id);
