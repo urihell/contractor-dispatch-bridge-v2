@@ -1,10 +1,4 @@
-/**
- * Runs without sharing to bypass OWD for Experience Cloud contractor users.
- * Does NOT use WITH SECURITY_ENFORCED — portal users lack FLS on standard
- * object fields and relationship lookups (ServiceResource, User, etc.).
- * All queries are scoped by contractorAccountId or offerId to ensure data isolation.
- */
-public without sharing class ContractorPortalQueryHelper {
+public with sharing class ContractorPortalQueryHelper {
 
     public static Map<String, Object> resolveCurrentContractor() {
         Id userId = UserInfo.getUserId();
@@ -25,7 +19,19 @@ public without sharing class ContractorPortalQueryHelper {
         return result;
     }
 
+    public static Id getCurrentContractorAccountId() {
+        Map<String, Object> contractor = resolveCurrentContractor();
+        return (Id) contractor.get('accountId');
+    }
+
     public static List<ContractorWorkOffer__c> getOffersForContractor(Id contractorAccountId) {
+        Id currentAccountId = getCurrentContractorAccountId();
+        if (currentAccountId == null) {
+            throw new ContractorDispatchException('No contractor account is linked to your user.');
+        }
+        if (contractorAccountId != null && contractorAccountId != currentAccountId) {
+            throw new ContractorDispatchException('Unauthorized contractor account access.');
+        }
         return [
             SELECT Id, Name, Status__c, OfferedAt__c, RespondBy__c,
                    ServiceAppointment__c, ServiceAppointment__r.AppointmentNumber,
@@ -33,13 +39,17 @@ public without sharing class ContractorPortalQueryHelper {
                    ProposedStartTime__c, ProposedEndTime__c,
                    ReadinessScore__c, RiskLevel__c, OfferSLABreached__c
             FROM ContractorWorkOffer__c
-            WHERE ContractorAccount__c = :contractorAccountId
+            WHERE ContractorAccount__c = :currentAccountId
             AND Status__c NOT IN ('Completed', 'CannotComplete')
             ORDER BY RespondBy__c ASC
         ];
     }
 
     public static Map<String, Object> getOfferWithJobPack(Id offerId) {
+        Id currentAccountId = getCurrentContractorAccountId();
+        if (currentAccountId == null) {
+            throw new ContractorDispatchException('No contractor account is linked to your user.');
+        }
         ContractorWorkOffer__c offer = [
             SELECT Id, Name, Status__c, OfferedAt__c, RespondBy__c, OfferVersion__c,
                    ContractorAccount__c, ContractorAccount__r.Name,
@@ -62,6 +72,7 @@ public without sharing class ContractorPortalQueryHelper {
                     ORDER BY CreatedDate DESC)
             FROM ContractorWorkOffer__c
             WHERE Id = :offerId
+            AND ContractorAccount__c = :currentAccountId
             LIMIT 1
         ];
 
@@ -128,5 +139,20 @@ public without sharing class ContractorPortalQueryHelper {
         }
 
         return jobPack;
+    }
+
+    public static Boolean isOfferOwnedByCurrentContractor(Id offerId) {
+        Id currentAccountId = getCurrentContractorAccountId();
+        if (currentAccountId == null) {
+            return false;
+        }
+        List<ContractorWorkOffer__c> offers = [
+            SELECT Id
+            FROM ContractorWorkOffer__c
+            WHERE Id = :offerId
+            AND ContractorAccount__c = :currentAccountId
+            LIMIT 1
+        ];
+        return !offers.isEmpty();
     }
 }

@@ -1,4 +1,5 @@
 public with sharing class ContractorOfferController {
+    private static final String GENERIC_ERROR = 'Unable to process request. Please try again or contact your administrator.';
 
     @AuraEnabled
     public static ContractorWorkOffer__c getOfferDetails(Id offerId) {
@@ -26,11 +27,11 @@ public with sharing class ContractorOfferController {
                         ORDER BY CreatedDate DESC)
                 FROM ContractorWorkOffer__c
                 WHERE Id = :offerId
-                WITH SECURITY_ENFORCED
+                
                 LIMIT 1
             ];
         } catch (Exception e) {
-            throw new AuraHandledException(e.getMessage());
+            throw toAuraHandled(e, 'Unable to load offer details.');
         }
     }
 
@@ -44,11 +45,11 @@ public with sharing class ContractorOfferController {
                        LastContractorAction__c, LastContractorActionTime__c
                 FROM ContractorWorkOffer__c
                 WHERE ServiceAppointment__c = :serviceAppointmentId
-                WITH SECURITY_ENFORCED
+                
                 ORDER BY CreatedDate DESC
             ];
         } catch (Exception e) {
-            throw new AuraHandledException(e.getMessage());
+            throw toAuraHandled(e, 'Unable to load offers for the selected appointment.');
         }
     }
 
@@ -61,7 +62,7 @@ public with sharing class ContractorOfferController {
                 SELECT Id, AppointmentNumber, Status, SchedStartTime, SchedEndTime, Duration
                 FROM ServiceAppointment
                 WHERE ParentRecordId = :workOrderId
-                WITH SECURITY_ENFORCED
+                
                 ORDER BY CreatedDate DESC
             ];
 
@@ -85,7 +86,7 @@ public with sharing class ContractorOfferController {
                            LastContractorAction__c, LastContractorActionTime__c
                     FROM ContractorWorkOffer__c
                     WHERE ServiceAppointment__c IN :saIds
-                    WITH SECURITY_ENFORCED
+                    
                     ORDER BY CreatedDate DESC
                 ];
                 context.put('offers', offers);
@@ -93,7 +94,7 @@ public with sharing class ContractorOfferController {
 
             return context;
         } catch (Exception e) {
-            throw new AuraHandledException(e.getMessage());
+            throw toAuraHandled(e, 'Unable to resolve work order context.');
         }
     }
 
@@ -102,7 +103,7 @@ public with sharing class ContractorOfferController {
         try {
             return resolveOrCreateServiceAppointment(workOrderId);
         } catch (Exception e) {
-            throw new AuraHandledException(e.getMessage());
+            throw toAuraHandled(e, 'Unable to create a service appointment.');
         }
     }
 
@@ -234,7 +235,7 @@ public with sharing class ContractorOfferController {
         try {
             return ContractorPortalQueryHelper.resolveCurrentContractor();
         } catch (Exception e) {
-            throw new AuraHandledException(e.getMessage());
+            throw toAuraHandled(e, 'Unable to resolve contractor identity.');
         }
     }
 
@@ -243,7 +244,7 @@ public with sharing class ContractorOfferController {
         try {
             return ContractorPortalQueryHelper.getOffersForContractor(contractorAccountId);
         } catch (Exception e) {
-            throw new AuraHandledException(e.getMessage());
+            throw toAuraHandled(e, 'Unable to load your work offers.');
         }
     }
 
@@ -259,7 +260,7 @@ public with sharing class ContractorOfferController {
             }
             return jobPack;
         } catch (Exception e) {
-            throw new AuraHandledException(e.getMessage());
+            throw toAuraHandled(e, 'Unable to load the selected work offer.');
         }
     }
 
@@ -274,6 +275,7 @@ public with sharing class ContractorOfferController {
         String detail
     ) {
         try {
+            enforcePortalOfferAccessIfApplicable(offerId);
             if (responseType == 'Accept') {
                 ContractorWorkOfferService.acceptOffer(offerId, null);
             } else if (responseType == 'Decline') {
@@ -281,8 +283,8 @@ public with sharing class ContractorOfferController {
             } else if (responseType == 'Counter') {
                 ContractorWorkOfferService.counterPropose(offerId, counterStart, counterEnd, crew);
             }
-        } catch (ContractorDispatchException e) {
-            throw new AuraHandledException(e.getMessage());
+        } catch (Exception e) {
+            throw toAuraHandled(e, 'Unable to submit your response.');
         }
     }
 
@@ -290,8 +292,8 @@ public with sharing class ContractorOfferController {
     public static void approveCounterProposal(Id offerId) {
         try {
             ContractorWorkOfferService.approveCounter(offerId);
-        } catch (ContractorDispatchException e) {
-            throw new AuraHandledException(e.getMessage());
+        } catch (Exception e) {
+            throw toAuraHandled(e, 'Unable to approve the counter-proposal.');
         }
     }
 
@@ -299,8 +301,8 @@ public with sharing class ContractorOfferController {
     public static void cancelOffer(Id offerId) {
         try {
             ContractorWorkOfferService.cancelOffer(offerId);
-        } catch (ContractorDispatchException e) {
-            throw new AuraHandledException(e.getMessage());
+        } catch (Exception e) {
+            throw toAuraHandled(e, 'Unable to cancel the offer.');
         }
     }
 
@@ -308,8 +310,8 @@ public with sharing class ContractorOfferController {
     public static void rejectCounterProposal(Id offerId, String reason) {
         try {
             ContractorWorkOfferService.rejectCounter(offerId, reason);
-        } catch (ContractorDispatchException e) {
-            throw new AuraHandledException(e.getMessage());
+        } catch (Exception e) {
+            throw toAuraHandled(e, 'Unable to reject the counter-proposal.');
         }
     }
 
@@ -321,6 +323,7 @@ public with sharing class ContractorOfferController {
         String slaImpact
     ) {
         try {
+            enforcePortalOfferAccessIfApplicable(offerId);
             ContractorWorkOffer__c offer = [
                 SELECT ServiceAppointment__c FROM ContractorWorkOffer__c
                 WHERE Id = :offerId
@@ -329,8 +332,8 @@ public with sharing class ContractorOfferController {
             return ContractorExceptionService.createException(
                 offerId, offer.ServiceAppointment__c, exceptionType, severity, slaImpact
             );
-        } catch (ContractorDispatchException e) {
-            throw new AuraHandledException(e.getMessage());
+        } catch (Exception e) {
+            throw toAuraHandled(e, 'Unable to create the exception.');
         }
     }
 
@@ -344,13 +347,13 @@ public with sharing class ContractorOfferController {
                        CannotCompleteRate__c
                 FROM ContractorPerformanceSnapshot__c
                 WHERE ContractorAccount__c = :contractorAccountId
-                WITH SECURITY_ENFORCED
+                
                 ORDER BY SnapshotDate__c DESC
                 LIMIT 1
             ];
             return snapshots.isEmpty() ? null : snapshots[0];
         } catch (Exception e) {
-            throw new AuraHandledException(e.getMessage());
+            throw toAuraHandled(e, 'Unable to load contractor performance.');
         }
     }
 
@@ -364,11 +367,11 @@ public with sharing class ContractorOfferController {
                        ProposedServiceResource__r.Name
                 FROM ContractorWorkOffer__c
                 WHERE Id = :newOffer.Id
-                WITH SECURITY_ENFORCED
+                
                 LIMIT 1
             ];
-        } catch (ContractorDispatchException e) {
-            throw new AuraHandledException(e.getMessage());
+        } catch (Exception e) {
+            throw toAuraHandled(e, 'Unable to reroute this offer.');
         }
     }
 
@@ -380,7 +383,7 @@ public with sharing class ContractorOfferController {
         try {
             return ContractorFSLSchedulingService.getCandidates(serviceAppointmentId, schedulingPolicyId);
         } catch (Exception e) {
-            throw new AuraHandledException(e.getMessage());
+            throw toAuraHandled(e, 'Unable to load candidate contractors.');
         }
     }
 
@@ -395,7 +398,7 @@ public with sharing class ContractorOfferController {
             ServiceAppointment currentSA = [
                 SELECT Id, Status, ParentRecordId FROM ServiceAppointment
                 WHERE Id = :serviceAppointmentId
-                WITH SECURITY_ENFORCED
+                
                 LIMIT 1
             ];
             Id resolvedSAId = serviceAppointmentId;
@@ -407,7 +410,7 @@ public with sharing class ContractorOfferController {
             ServiceResource sr = [
                 SELECT Id, AccountId FROM ServiceResource
                 WHERE Id = :serviceResourceId
-                WITH SECURITY_ENFORCED
+                
                 LIMIT 1
             ];
             ContractorWorkOffer__c offer = ContractorWorkOfferService.createOffer(
@@ -419,11 +422,11 @@ public with sharing class ContractorOfferController {
                        ProposedServiceResource__r.Name
                 FROM ContractorWorkOffer__c
                 WHERE Id = :offer.Id
-                WITH SECURITY_ENFORCED
+                
                 LIMIT 1
             ];
-        } catch (ContractorDispatchException e) {
-            throw new AuraHandledException(e.getMessage());
+        } catch (Exception e) {
+            throw toAuraHandled(e, 'Unable to create and send the offer.');
         }
     }
 
@@ -434,7 +437,7 @@ public with sharing class ContractorOfferController {
             Date periodEnd = Date.today();
             return ContractorPerformanceService.generateSnapshot(contractorAccountId, periodStart, periodEnd);
         } catch (Exception e) {
-            throw new AuraHandledException(e.getMessage());
+            throw toAuraHandled(e, 'Unable to refresh contractor performance.');
         }
     }
 
@@ -446,12 +449,40 @@ public with sharing class ContractorOfferController {
                 SELECT Id, Name
                 FROM Account
                 WHERE Name LIKE :likeFilter
-                WITH SECURITY_ENFORCED
+                
                 ORDER BY Name
                 LIMIT 10
             ];
         } catch (Exception e) {
-            throw new AuraHandledException(e.getMessage());
+            throw toAuraHandled(e, 'Unable to search contractor accounts.');
         }
+    }
+
+    @AuraEnabled(cacheable=true)
+    public static Map<String, Object> getSetupHealthStatus() {
+        try {
+            return ContractorDispatchSetupService.getSetupHealthStatus();
+        } catch (Exception e) {
+            throw toAuraHandled(e, 'Unable to check setup health.');
+        }
+    }
+
+    private static void enforcePortalOfferAccessIfApplicable(Id offerId) {
+        Id currentContractorAccountId = ContractorPortalQueryHelper.getCurrentContractorAccountId();
+        if (currentContractorAccountId == null) {
+            return;
+        }
+        if (!ContractorPortalQueryHelper.isOfferOwnedByCurrentContractor(offerId)) {
+            throw new ContractorDispatchException('Unauthorized offer access.');
+        }
+    }
+
+    private static AuraHandledException toAuraHandled(Exception e, String fallbackMessage) {
+        String msg = (e instanceof ContractorDispatchException)
+            ? e.getMessage()
+            : (String.isBlank(fallbackMessage) ? GENERIC_ERROR : fallbackMessage);
+        AuraHandledException ahe = new AuraHandledException(msg);
+        ahe.setMessage(msg);
+        return ahe;
     }
 }

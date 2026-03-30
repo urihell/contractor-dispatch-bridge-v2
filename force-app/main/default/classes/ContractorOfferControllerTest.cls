@@ -3,7 +3,23 @@ private class ContractorOfferControllerTest {
 
     @TestSetup
     static void setupTestData() {
+        PermissionSet ps = [SELECT Id FROM PermissionSet WHERE Name = 'Contractor_Dispatch_Bridge_Admin' LIMIT 1];
+        List<PermissionSetAssignment> existing = [SELECT Id FROM PermissionSetAssignment WHERE PermissionSetId = :ps.Id AND AssigneeId = :UserInfo.getUserId()];
+        if (existing.isEmpty()) {
+            System.runAs(new User(Id = UserInfo.getUserId())) {
+                insert new PermissionSetAssignment(PermissionSetId = ps.Id, AssigneeId = UserInfo.getUserId());
+            }
+        }
+
         Account acc = ContractorDispatchTestDataFactory.createContractorAccount();
+        ServiceResource currentUserResource = new ServiceResource(
+            Name = 'Current User Contractor Resource',
+            RelatedRecordId = UserInfo.getUserId(),
+            AccountId = acc.Id,
+            IsActive = true,
+            ResourceType = 'T'
+        );
+        insert currentUserResource;
         WorkOrder wo = ContractorDispatchTestDataFactory.createWorkOrder();
         ServiceAppointment sa = ContractorDispatchTestDataFactory.createServiceAppointment(wo.Id);
         ContractorDispatchTestDataFactory.createOffer(sa.Id, acc.Id, 'Viewed');
@@ -49,6 +65,22 @@ private class ContractorOfferControllerTest {
         Test.stopTest();
 
         System.assertEquals(1, results.size());
+    }
+
+    @IsTest
+    static void testGetOffersForContractorRejectsMismatchedAccount() {
+        Account other = new Account(Name = 'Unauthorized Contractor');
+        insert other;
+
+        Boolean didThrow = false;
+        Test.startTest();
+        try {
+            ContractorOfferController.getOffersForContractor(other.Id);
+        } catch (AuraHandledException e) {
+            didThrow = true;
+        }
+        Test.stopTest();
+        System.assertEquals(true, didThrow, 'Expected unauthorized access to be blocked');
     }
 
     @IsTest
@@ -179,17 +211,7 @@ private class ContractorOfferControllerTest {
         offer.Status__c = 'Declined';
         update offer;
 
-        Account newAcc = new Account(Name = 'New Contractor');
-        insert newAcc;
-
-        ServiceResource sr = new ServiceResource(
-            Name = 'New Tech',
-            RelatedRecordId = UserInfo.getUserId(),
-            AccountId = newAcc.Id,
-            IsActive = true,
-            ResourceType = 'T'
-        );
-        insert sr;
+        ServiceResource sr = [SELECT Id FROM ServiceResource WHERE RelatedRecordId = :UserInfo.getUserId() AND IsActive = true LIMIT 1];
 
         OperatingHours oh = ContractorDispatchTestDataFactory.createOperatingHours();
         ServiceTerritory st = ContractorDispatchTestDataFactory.createServiceTerritory(oh.Id);
@@ -261,16 +283,7 @@ private class ContractorOfferControllerTest {
     @IsTest
     static void testCreateAndSendOffer() {
         Id saId = [SELECT Id FROM ServiceAppointment LIMIT 1].Id;
-        Account newAcc = new Account(Name = 'New Contractor for Offer');
-        insert newAcc;
-        ServiceResource sr = new ServiceResource(
-            Name = 'Offer Tech',
-            RelatedRecordId = UserInfo.getUserId(),
-            AccountId = newAcc.Id,
-            IsActive = true,
-            ResourceType = 'T'
-        );
-        insert sr;
+        ServiceResource sr = [SELECT Id FROM ServiceResource WHERE RelatedRecordId = :UserInfo.getUserId() AND IsActive = true LIMIT 1];
 
         OperatingHours oh = ContractorDispatchTestDataFactory.createOperatingHours();
         ServiceTerritory st = ContractorDispatchTestDataFactory.createServiceTerritory(oh.Id);

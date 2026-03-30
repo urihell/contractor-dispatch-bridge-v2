@@ -1,4 +1,4 @@
-public without sharing class ContractorWorkOfferService {
+public with sharing class ContractorWorkOfferService {
 
     private static final Map<String, Set<String>> VALID_TRANSITIONS = new Map<String, Set<String>>{
         'Draft' => new Set<String>{ 'Offered', 'Cancelled' },

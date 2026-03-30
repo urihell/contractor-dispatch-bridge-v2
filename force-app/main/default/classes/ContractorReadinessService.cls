@@ -13,7 +13,7 @@ public with sharing class ContractorReadinessService {
                    ServiceAppointment__r.ParentRecordId
             FROM ContractorWorkOffer__c
             WHERE Id = :offerId
-            WITH SECURITY_ENFORCED
+            
             LIMIT 1
         ];
 
@@ -82,7 +82,7 @@ public with sharing class ContractorReadinessService {
         List<WorkOrder> workOrders = [
             SELECT WorkTypeId FROM WorkOrder
             WHERE Id = :workOrderId
-            WITH SECURITY_ENFORCED
+            
             LIMIT 1
         ];
         if (workOrders.isEmpty() || workOrders[0].WorkTypeId == null) {
@@ -93,7 +93,7 @@ public with sharing class ContractorReadinessService {
         for (SkillRequirement sr : [
             SELECT SkillId FROM SkillRequirement
             WHERE RelatedRecordId = :workOrders[0].WorkTypeId
-            WITH SECURITY_ENFORCED
+            
         ]) {
             requiredSkillIds.add(sr.SkillId);
         }
@@ -108,7 +108,7 @@ public with sharing class ContractorReadinessService {
             WHERE ServiceResourceId = :resourceId
             AND (EffectiveStartDate = NULL OR EffectiveStartDate <= TODAY)
             AND (EffectiveEndDate = NULL OR EffectiveEndDate >= TODAY)
-            WITH SECURITY_ENFORCED
+            
         ]) {
             resourceSkillIds.add(srs.SkillId);
         }
@@ -126,7 +126,7 @@ public with sharing class ContractorReadinessService {
             WHERE ServiceResourceId = :resourceId
             AND EffectiveEndDate != NULL
             AND EffectiveEndDate < :Date.today().addDays(30)
-            WITH SECURITY_ENFORCED
+            
             LIMIT 1
         ];
 
@@ -146,7 +146,7 @@ public with sharing class ContractorReadinessService {
             WHERE ResourceId = :resourceId
             AND Start <= :proposedEnd
             AND End >= :proposedStart
-            WITH SECURITY_ENFORCED
+            
             LIMIT 1
         ];
 
@@ -161,7 +161,7 @@ public with sharing class ContractorReadinessService {
         List<ProductRequired> requiredProducts = [
             SELECT Id FROM ProductRequired
             WHERE ParentRecordId = :workOrderId
-            WITH SECURITY_ENFORCED
+            
         ];
 
         if (requiredProducts.isEmpty()) {
@@ -174,7 +174,7 @@ public with sharing class ContractorReadinessService {
                 SELECT Id FROM ProductRequest WHERE WorkOrderId = :workOrderId
             )
             AND Status != 'Received'
-            WITH SECURITY_ENFORCED
+            
             LIMIT 1
         ];
 
@@ -189,7 +189,7 @@ public with sharing class ContractorReadinessService {
         List<ContentDocumentLink> docs = [
             SELECT Id FROM ContentDocumentLink
             WHERE LinkedEntityId = :workOrderId
-            WITH SECURITY_ENFORCED
+            
             LIMIT 1
         ];
 
@@ -204,7 +204,7 @@ public with sharing class ContractorReadinessService {
         List<WorkOrder> wos = [
             SELECT Id, Description FROM WorkOrder
             WHERE Id = :workOrderId
-            WITH SECURITY_ENFORCED
+            
             LIMIT 1
         ];
 

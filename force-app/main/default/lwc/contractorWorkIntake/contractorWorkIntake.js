@@ -137,11 +137,10 @@ export default class ContractorWorkIntake extends NavigationMixin(LightningEleme
     }
 
     get counterRejectionNotice() {
-        const responses = this.selectedOffer?.OfferResponses__r;
-        if (!responses || responses.length === 0) return null;
-        const latest = responses[0];
-        if (latest.ResponseType__c === 'CounterRejected') {
-            return latest.DeclineReasonDetail__c || 'Your counter-proposal was not accepted.';
+        const offer = this.selectedOffer;
+        if (!offer) return null;
+        if (offer.DeclineReason__c === 'CounterRejected') {
+            return offer.DeclineReasonDetail__c || 'Your counter-proposal was not accepted.';
         }
         return null;
     }

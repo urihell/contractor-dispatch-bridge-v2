@@ -1,4 +1,4 @@
-public without sharing class ContractorExceptionService {
+public with sharing class ContractorExceptionService {
 
     public static ContractorException__c createException(
         Id offerId,
@@ -39,7 +39,7 @@ public without sharing class ContractorExceptionService {
             SELECT Id, BlockerStatus__c, ContractorWorkOffer__c
             FROM ContractorException__c
             WHERE Id = :exceptionId
-            WITH SECURITY_ENFORCED
+            
             LIMIT 1
         ];
 
@@ -54,7 +54,7 @@ public without sharing class ContractorExceptionService {
             SELECT Id, BlockerStatus__c
             FROM ContractorException__c
             WHERE Id = :exceptionId
-            WITH SECURITY_ENFORCED
+            
             LIMIT 1
         ];
 
@@ -70,7 +70,7 @@ public without sharing class ContractorExceptionService {
             FROM ContractorException__c
             WHERE ContractorWorkOffer__c = :offerId
             AND BlockerStatus__c IN ('Active', 'Escalated')
-            WITH SECURITY_ENFORCED
+            
             ORDER BY CreatedDate DESC
         ];
     }

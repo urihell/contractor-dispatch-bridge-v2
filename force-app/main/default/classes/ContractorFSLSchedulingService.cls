@@ -1,4 +1,4 @@
-public without sharing class ContractorFSLSchedulingService {
+public with sharing class ContractorFSLSchedulingService {
 
     /**
      * Gets candidate resources for a Service Appointment using the FSL scheduling engine.

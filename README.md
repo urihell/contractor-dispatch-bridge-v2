@@ -126,8 +126,9 @@ On Work Order pages, the panel automatically detects child Service Appointments.
 ### Contractor Portal (Experience Cloud)
 
 1. In your Experience Cloud site builder, add the **Contractor Work Intake** component to a page
-2. Configure the `contractorAccountId` property — set it dynamically from the logged-in user's associated Account ID
-3. Publish the site
+2. Configure the optional `contractorAccountId` property if you want to pre-seed UI context
+3. Server-side access is always enforced from the logged-in user's linked `ServiceResource.AccountId`; mismatched account IDs are rejected
+4. Publish the site
 
 ## Usage
 
@@ -194,6 +195,15 @@ ContractorPerformanceSnapshot__c snapshot = ContractorPerformanceService.generat
 ```
 
 This calculates and inserts a snapshot with acceptance rate, median response time, schedule adherence, cannot-complete rate, exception count, and a 0-5 CSAT proxy score.
+
+### Setup Health Check
+
+```apex
+Map<String, Object> setupHealth = ContractorOfferController.getSetupHealthStatus();
+System.debug(setupHealth);
+```
+
+This reports whether the offer expiration and performance snapshot scheduled jobs are present and includes a CDC reminder.
 
 ## Test Classes
 

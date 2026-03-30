@@ -14,7 +14,7 @@ public with sharing class ContractorPerformanceService {
             WHERE ContractorAccount__c = :contractorAccountId
             AND OfferedAt__c >= :periodStartDT
             AND OfferedAt__c <= :periodEndDT
-            WITH SECURITY_ENFORCED
+            
         ];
 
         Integer totalOffers = offers.size();
@@ -44,7 +44,7 @@ public with sharing class ContractorPerformanceService {
                 AND OfferedAt__c >= :periodStartDT
                 AND OfferedAt__c <= :periodEndDT
             )
-            WITH SECURITY_ENFORCED
+            
         ];
 
         Decimal completedCount = 0;
@@ -74,7 +74,7 @@ public with sharing class ContractorPerformanceService {
                 AND OfferedAt__c >= :periodStartDT
                 AND OfferedAt__c <= :periodEndDT
             )
-            WITH SECURITY_ENFORCED
+            
         ];
 
         Decimal csatProxy = calculateCSATProxy(acceptanceRate, scheduleAdherence, cannotCompleteRate);
